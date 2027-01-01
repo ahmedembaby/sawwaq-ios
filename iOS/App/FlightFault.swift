@@ -21,7 +21,7 @@ struct FlightFault: Error, Equatable, Sendable {
     /// here needs the owner, repeats an input or writes to iOS without a check.
     var passes: Bool { [21, 22, 31, 35, 36, 37, 39, 42, 44, 45, 46, 49, 51, 61, 64].contains(code) }
     /// Waits for something the owner does elsewhere. Coming back is the retry.
-    var awaitsReturn: Bool { [38, 40, 41, 52, 61].contains(code) }
+    var awaitsReturn: Bool { [24, 38, 40, 41, 52, 61].contains(code) }
     func traced(_ text: String) -> Self {
         var copy = self
         copy.trace = text
@@ -88,6 +88,13 @@ extension FlightFault {
         steps: ["Open **Settings › General › VPN & Device Management › VPN**.",
                 "Turn off **Mobile Dive Local**.",
                 "Come back and try again."])
+    /// This build has no packet-tunnel extension, so the route comes from a
+    /// tunnel app the owner runs. Nothing else can carry it.
+    static let tunnelApp = Self(code: 24, title: "Turn on the tunnel app",
+        message: "This build has no VPN of its own. It needs another app to return 10.7.0.1 to this iPhone.",
+        steps: ["Open **LocalDevVPN** and turn it on.",
+                "Leave **Device IP** at 10.7.0.1 and **Tunnel IP** at 10.7.1.1.",
+                "Come back and tap **Try again**."])
 
     // MARK: 30–39 Opening controls
     static let cellular = Self(code: 30, title: "Start once without cellular",

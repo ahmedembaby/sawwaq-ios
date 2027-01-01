@@ -67,6 +67,12 @@ import Foundation
                     return
                 }
             }
+            #if DIVE_EXTERNAL_ROUTE
+            // This build carries no packet-tunnel extension: a free Apple ID cannot
+            // sign one. The owner's own tunnel app has to return 10.7.0.1 to this
+            // iPhone before a session starts, so stop here and say so.
+            throw FlightFault.tunnelApp
+            #endif
             try Task.checkCancellation()
             // A control may re-enable our previously approved profile when
             // the owner allows switching. Only the visible app can create it.
