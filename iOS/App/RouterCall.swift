@@ -1107,9 +1107,9 @@ import Foundation
             body["usage"] = nil
             body["reasoning"] = nil
         }
-        // Gemini thinks before it answers, and its thoughts come out of the same
-        // allowance, which can leave the answer itself empty.
-        if provider == .gemini { body["reasoning_effort"] = "low" }
+        // Gemini and Groq think before they answer, and their thoughts come out of
+        // the same allowance, which can leave the answer itself empty.
+        if provider == .gemini || provider == .groq { body["reasoning_effort"] = "low" }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let looked = seen, started = now, sent = request
         return AsyncThrowingStream { feed in

@@ -49,7 +49,9 @@ enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .kilo: ["nvidia/nemotron-3.5-super-vl:free", "kilo-auto/free"]
         case .openrouter: []
-        case .groq: ["meta-llama/llama-4-scout-17b-16e-instruct"]
+        // Groq retired its Llama 4 models: Scout on 17 July 2026, Maverick on
+        // 9 March 2026. Qwen 3.8 27B is its multimodal model with tool use.
+        case .groq: ["qwen/qwen3.8-27b"]
         case .gemini: ["gemini-3.5-flash", "gemini-3.1-flash-lite"]
         }
     }
