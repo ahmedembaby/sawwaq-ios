@@ -9,13 +9,13 @@ struct ProvidersPage: View {
 
     var body: some View {
         ChoicePage(title: "Providers") {
-            FlightSection(footer: "كل مزوّد بمفتاحه، والمفتاح بيتخزن مشفر على الآيفون ومش بيظهر تاني. أول واحد في القايمة هو اللي بيبدأ، والباقي بيشتغل لو وقف.") {
+            FlightSection(footer: "Each provider has its own key, kept encrypted on this iPhone and never shown again. The first in the list starts; the rest answer when it cannot.") {
                 ForEach(chain.order) { provider in
                     row(provider)
                 }
             }
-            FlightSection(footer: "المجاني على المزوّد ده غالباً بيتحسب باللي بتبعته، والتطبيق ده بيبعت صورة الشاشة. خلي الشغل الحساس على ChatGPT.") {
-                FlightRow(title: "إيه اللي بيوصل للمزوّد", note: "صورة الشاشة، واللي بتقوله، والخطوات.", icon: "eye")
+            FlightSection(footer: "A free tier usually counts what you send against it, and this app sends a picture of your screen. Keep sensitive work on ChatGPT.") {
+                FlightRow(title: "What reaches the provider", note: "A picture of the screen, what you say, and the steps.", icon: "eye")
             }
         }
         .onChange(of: chain) { _, next in ProviderChain.stored = next }
@@ -25,37 +25,37 @@ struct ProvidersPage: View {
         let state = said[provider.rawValue] ?? standing(provider)
         Button { pick(provider) } label: {
             FlightRow(title: "\(provider.title)", note: "\(state)", icon: "key") {
-                RowArrow(value: chain.first == provider ? "الأول" : nil)
+                RowArrow(value: chain.first == provider ? "First" : nil)
             }
         }
         .buttonStyle(RowButton())
     }
 
     private func standing(_ provider: Provider) -> String {
-        if !provider.needsKey { return "من غير مفتاح خالص" }
-        return ProviderKeys.saved(provider) ? "المفتاح متخزن" : "دوس عشان تحط المفتاح اللي في الكليبورد"
+        if !provider.needsKey { return "No key needed at all" }
+        return ProviderKeys.saved(provider) ? "Key saved" : "Tap to paste the key from your clipboard"
     }
 
     private func pick(_ provider: Provider) {
         guard provider.needsKey else {
             chain.prefer(provider)
-            said[provider.rawValue] = "بقى الأول، ومش محتاج مفتاح"
+            said[provider.rawValue] = "It is first now, and needs no key"
             return
         }
         if let saved = ProviderKeys.read(provider), ProviderKeys.saved(provider), said[provider.rawValue] == nil {
             // Already has a key: this tap is about the order, not the key.
             chain.prefer(provider)
-            said[provider.rawValue] = "بقى الأول"
+            said[provider.rawValue] = "It is first now"
             return
         }
         guard let key = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
-            said[provider.rawValue] = "انسخ المفتاح الأول، وبعدين دوس هنا"
+            said[provider.rawValue] = "Copy the key first, then tap here"
             return
         }
         do {
             try ProviderKeys.write(provider, key)
             chain.prefer(provider)
-            said[provider.rawValue] = "المفتاح اتخزن، والمزوّد ده بقى الأول"
+            said[provider.rawValue] = "Key saved, and this provider is first"
         } catch {
             said[provider.rawValue] = error.localizedDescription
         }
