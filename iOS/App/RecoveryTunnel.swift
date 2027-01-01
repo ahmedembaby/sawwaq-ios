@@ -51,8 +51,11 @@ import Foundation
         shared=false
         displaced=LoopbackProbe.hasVPN()
         if displaced {
-            let returns=await (loopback?.value ?? LoopbackProbe.returns())
-            loopback=nil
+            // `??` would take an autoclosure, which cannot be async.
+            let returns:Bool
+            if let loopback {returns=await loopback.value}
+            else {returns=await LoopbackProbe.returns()}
+            self.loopback=nil
             if returns {
                 shared=true;displaced=false
                 return
