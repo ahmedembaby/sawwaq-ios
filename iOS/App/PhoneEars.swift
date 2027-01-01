@@ -45,16 +45,32 @@ final class PhoneEars: CallEars, @unchecked Sendable {
 
     init() { (words, report) = AsyncThrowingStream.makeStream() }
 
+    /// Which of Apple's two on-device engines hears. The newer one knows fewer
+    /// languages than system dictation, so when it has none for this phone, dictation
+    /// hears instead. Both stay on the phone.
+    enum Engine { case fast, dictation }
+    static func engine() async -> Engine {
+        await SpeechTranscriber.supportedLocale(equivalentTo: .current) != nil && SpeechTranscriber.isAvailable ? .fast : .dictation
+    }
     static func locale() async -> Locale {
-        await SpeechTranscriber.supportedLocale(equivalentTo: .current) ?? Locale(identifier: "en-US")
+        if let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) { return locale }
+        // A near-equivalent is fine here: Arabic from Saudi Arabia hears Arabic from Egypt.
+        if let locale = await DictationTranscriber.supportedLocale(equivalentTo: .current) { return locale }
+        return Locale(identifier: "en-US")
     }
     private static func transcriber() async -> SpeechTranscriber {
         SpeechTranscriber(locale: await locale(), transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
     }
+    private static func dictation() async -> DictationTranscriber {
+        DictationTranscriber(locale: await locale(), transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+    }
     /// Downloads Apple's speech files for this language, if they aren't here yet.
     static func install() async throws {
-        guard SpeechTranscriber.isAvailable else { throw FlightFault.session("This iPhone can’t turn speech into text by itself.") }
-        if let request = try await AssetInventory.assetInstallationRequest(supporting: [await transcriber()]) { try await request.downloadAndInstall() }
+        if await engine() == .fast {
+            if let request = try await AssetInventory.assetInstallationRequest(supporting: [await transcriber()]) { try await request.downloadAndInstall() }
+        } else if let request = try await AssetInventory.assetInstallationRequest(supporting: [await dictation()]) {
+            try await request.downloadAndInstall()
+        }
     }
 
     /// iOS allows few of these at a time, so a new one waits for the last to be gone.
@@ -64,23 +80,49 @@ final class PhoneEars: CallEars, @unchecked Sendable {
     func open() async throws {
         await Self.turn.withLock { Self.leaving }?.value
         try await Self.install()
-        let transcriber = await Self.transcriber()
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]),
-              let own = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true) else {
+        guard let own = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true) else {
             throw FlightFault.session("This iPhone can’t turn speech into text by itself.")
         }
-        let analyzer = SpeechAnalyzer(modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
+        if await Self.engine() == .fast {
+            let transcriber = await Self.transcriber()
+            guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+                throw FlightFault.session("This iPhone can’t turn speech into text by itself.")
+            }
+            let analyzer = SpeechAnalyzer(modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
+            try await start(analyzer, format: format, own: own)
+            reader = Task { [weak self] in
+                do {
+                    for try await result in transcriber.results { self?.heard(String(result.text.characters), until: result.range.end.seconds, final: result.isFinal) }
+                    self?.report.finish()
+                } catch { self?.report.finish(throwing: error) }
+            }
+            watch(analyzer)
+        } else {
+            let transcriber = await Self.dictation()
+            guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+                throw FlightFault.session("This iPhone can’t turn speech into text by itself.")
+            }
+            let analyzer = SpeechAnalyzer(modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
+            try await start(analyzer, format: format, own: own)
+            reader = Task { [weak self] in
+                do {
+                    for try await result in transcriber.results { self?.heard(String(result.text.characters), until: result.range.end.seconds, final: result.isFinal) }
+                    self?.report.finish()
+                } catch { self?.report.finish(throwing: error) }
+            }
+            watch(analyzer)
+        }
+    }
+    /// Hands the analyzer the microphone, and remembers what to convert from.
+    private func start(_ analyzer: SpeechAnalyzer, format: AVAudioFormat, own: AVAudioFormat) async throws {
         let (stream, sound) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingNewest(400))
         let converter = format == own ? nil : AVAudioConverter(from: own, to: format)
         lock.withLock { self.analyzer = analyzer; self.format = format; self.converter = converter; self.sound = sound }
         try await analyzer.prepareToAnalyze(in: format)
         try await analyzer.start(inputSequence: stream)
-        reader = Task { [weak self] in
-            do {
-                for try await result in transcriber.results { self?.heard(String(result.text.characters), until: result.range.end.seconds, final: result.isFinal) }
-                self?.report.finish()
-            } catch { self?.report.finish(throwing: error) }
-        }
+    }
+    /// Apple never says when a sentence is over, so a pause decides that here.
+    private func watch(_ analyzer: SpeechAnalyzer) {
         clock = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))

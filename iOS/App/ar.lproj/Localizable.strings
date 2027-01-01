@@ -316,3 +316,9 @@
 "A model you choose: Kilo, OpenRouter, Groq or Gemini." = "موديل تختاره إنت: Kilo أو OpenRouter أو Groq أو Gemini.";
 "Free tiers, or what you use" = "فري، أو حسب استخدامك";
 "Free tiers are slower" = "الفري أبطأ";
+
+/* مجاني: قايمة الموديلات المجانية على OpenRouter. */
+"Free on OpenRouter" = "مجاني على OpenRouter";
+"No charge, but slower, and capped per minute and per day. Each step still sends a picture of your screen." = "بدون فلوس، بس أبطأ، ومحدود في الدقيقة واليوم. وكل خطوة بتبعت صورة من شاشتك.";
+"Free, slower" = "مجاني وأبطأ";
+"No free model matches." = "مفيش موديل مجاني مطابق.";
