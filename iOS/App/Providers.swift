@@ -50,7 +50,7 @@ enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
         case .kilo: ["nvidia/nemotron-3.5-super-vl:free", "kilo-auto/free"]
         case .openrouter: []
         case .groq: ["meta-llama/llama-4-scout-17b-16e-instruct"]
-        case .gemini: ["gemini-3.8-flash"]
+        case .gemini: ["gemini-3.5-flash", "gemini-3.1-flash-lite"]
         }
     }
 
