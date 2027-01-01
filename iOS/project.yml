@@ -56,10 +56,10 @@ targets:
       properties:
         DiveControlGroup: $(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER).Controls
         NSSupportsLiveActivities: true
-        CFBundleDisplayName: سوّاق
-        CFBundleName: سوّاق
-        CFBundleDevelopmentRegion: ar
-        CFBundleLocalizations: [ar]
+        CFBundleDisplayName: esm3ni
+        CFBundleName: esm3ni
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ar]
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         UIUserInterfaceStyle: Light
