@@ -18,7 +18,6 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             root
-                .environment(\.layoutDirection, .rightToLeft)
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) {
                     _ in live.foreground()
                 }
