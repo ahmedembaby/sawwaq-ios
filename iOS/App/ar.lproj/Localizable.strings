@@ -292,3 +292,18 @@
 "Update available" = "فيه إصدار جديد";
 "Up to date" = "التطبيق محدّث";
 "Signing" = "التوقيع";
+
+"Each provider has its own key, kept encrypted on this iPhone and never shown again. The first in the list starts; the rest answer when it cannot." = "كل مزوّد بمفتاحه، والمفتاح بيتخزن مشفر على الآيفون ومش بيظهر تاني. أول واحد في القايمة هو اللي بيبدأ، والباقي بيشتغل لو وقف.";
+"A free tier usually counts what you send against it, and this app sends a picture of your screen. Keep sensitive work on ChatGPT." = "المجاني على المزوّد ده غالباً بيتحسب باللي بتبعته، والتطبيق ده بيبعت صورة الشاشة. خلي الشغل الحساس على ChatGPT.";
+"A free tier usually counts what you send against it. Read the provider's privacy page before you use it on anything private." = "المجاني على المزوّد ده غالباً بيتحسب باللي بتبعته. راجع سياسة الخصوصية بتاعته قبل ما تستخدمه على حاجة خاصة.";
+"What reaches the provider" = "إيه اللي بيوصل للمزوّد";
+"A picture of the screen, what you say, and the steps." = "صورة الشاشة، واللي بتقوله، والخطوات.";
+"The first provider in the list starts. The rest answer when it cannot." = "أول مزوّد في القايمة هو اللي بيبدأ، والباقي بيشتغل لو وقف.";
+"First" = "الأول";
+"No key needed at all" = "من غير مفتاح خالص";
+"Key saved" = "المفتاح متخزن";
+"Tap to paste the key from your clipboard" = "دوس عشان تحط المفتاح اللي في الكليبورد";
+"It is first now, and needs no key" = "بقى الأول، ومش محتاج مفتاح";
+"It is first now" = "بقى الأول";
+"Copy the key first, then tap here" = "انسخ المفتاح الأول، وبعدين دوس هنا";
+"Key saved, and this provider is first" = "المفتاح اتخزن، والمزوّد ده بقى الأول";
