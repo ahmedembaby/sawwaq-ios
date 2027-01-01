@@ -39,6 +39,27 @@ import Foundation
     }
 
     func start(service:UInt16=FlightPort.usual,launch:Launch = .app) async throws {
+        #if DIVE_EXTERNAL_ROUTE
+        // This build carries no Network Extension entitlement, so it must not
+        // touch NETunnelProviderManager at all: even listing configurations
+        // fails, which is why asking iOS for one produced no prompt. The route
+        // has to come from the tunnel app the owner runs.
+        if let prior=session {
+            guard await Self.settle(prior) else {throw FlightFault.vpnStop}
+            session=nil
+        }
+        shared=false
+        displaced=LoopbackProbe.hasVPN()
+        if displaced {
+            let returns=await (loopback?.value ?? LoopbackProbe.returns())
+            loopback=nil
+            if returns {
+                shared=true;displaced=false
+                return
+            }
+        }
+        throw FlightFault.tunnelApp
+        #endif
         // A previous stop may have completed while iOS had us suspended.
         // Never replace a live session or disturb a different provider.
         if let prior=session {
@@ -67,12 +88,6 @@ import Foundation
                     return
                 }
             }
-            #if DIVE_EXTERNAL_ROUTE
-            // This build carries no packet-tunnel extension: a free Apple ID cannot
-            // sign one. The owner's own tunnel app has to return 10.7.0.1 to this
-            // iPhone before a session starts, so stop here and say so.
-            throw FlightFault.tunnelApp
-            #endif
             try Task.checkCancellation()
             // A control may re-enable our previously approved profile when
             // the owner allows switching. Only the visible app can create it.
@@ -165,6 +180,9 @@ import Foundation
         return true
     }
     func remove() async throws {
+        #if DIVE_EXTERNAL_ROUTE
+        return
+        #endif
         guard let current=try await Self.existing() else {return}
         if !Self.idle(current.connection) {
             current.connection.stopVPNTunnel()
