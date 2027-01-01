@@ -77,8 +77,12 @@ enum ProviderKeys {
         var q = query(provider)
         q[kSecReturnData as String] = true
         var item: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        if SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data,
+           let key = String(data: data, encoding: .utf8) {
+            return key
+        }
+        // An OpenRouter key saved by an earlier build lives in its own entry.
+        return provider == .openrouter ? RouterVault.read() : nil
     }
 
     static func write(_ provider: Provider, _ key: String) throws {
@@ -139,5 +143,22 @@ struct ProviderChain: Codable, Equatable, Sendable {
     mutating func prefer(_ provider: Provider) {
         order.removeAll { $0 == provider }
         order.insert(provider, at: 0)
+    }
+}
+
+extension ProviderChain {
+    private static let where_ = "sawwaq.provider.chain"
+
+    /// What he set, kept between launches. An earlier build had no chain, so
+    /// the default order is the one it starts from.
+    static var stored: ProviderChain {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: where_),
+                  let chain = try? JSONDecoder().decode(ProviderChain.self, from: data) else { return ProviderChain() }
+            return chain
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) { UserDefaults.standard.set(data, forKey: where_) }
+        }
     }
 }
