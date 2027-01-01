@@ -14,7 +14,7 @@ struct YourAIPage: View {
                 if PhoneMind.shared.present {
                     Pick(title: "Local", note: "On this iPhone. Free and private, experimental", chosen: brain == .phone) { use(.phone) }.accessibilityIdentifier("ai.phone")
                 }
-                Pick(title: "OpenRouter", note: "Models you choose, experimental", chosen: brain == .mix) { use(.mix) }.accessibilityIdentifier("ai.mix")
+                Pick(title: "Your provider", note: "Kilo, OpenRouter, Groq or Gemini, with your own key", chosen: brain == .mix) { use(.mix) }.accessibilityIdentifier("ai.mix")
             }
             FlightSection(footer: "The first provider in the list starts. The rest answer when it cannot.") {
                 NavigationLink { ProvidersPage() } label: {
