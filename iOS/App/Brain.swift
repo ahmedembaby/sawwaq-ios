@@ -21,7 +21,7 @@ enum Brain: String, CaseIterable, Sendable {
     var account: String {
         switch self {
         case .skydive: "ChatGPT"
-        case .mix: "OpenRouter"
+        case .mix: "your provider"
         case .phone: "the AI on this iPhone"
         }
     }
@@ -29,7 +29,7 @@ enum Brain: String, CaseIterable, Sendable {
     var title: String {
         switch self {
         case .skydive: "Skydive"
-        case .mix: "OpenRouter"
+        case .mix: "Your provider"
         case .phone: "Local"
         }
     }
