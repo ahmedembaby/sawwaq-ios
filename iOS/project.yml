@@ -16,7 +16,7 @@ settings:
     ENABLE_DEBUG_DYLIB: NO
     SUPPORTS_MACCATALYST: NO
     MARKETING_VERSION: '1.0'
-    CURRENT_PROJECT_VERSION: "45"
+    CURRENT_PROJECT_VERSION: "46"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
 targets:
@@ -56,7 +56,10 @@ targets:
       properties:
         DiveControlGroup: $(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER).Controls
         NSSupportsLiveActivities: true
-        CFBundleDisplayName: Mobile Dive
+        CFBundleDisplayName: سوّاق
+        CFBundleName: سوّاق
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar]
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         UIUserInterfaceStyle: Light
