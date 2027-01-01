@@ -3,6 +3,9 @@ name: ipa
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: xcode-27
@@ -69,6 +72,21 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent build/Payload "Sawwaq-${{ matrix.name }}-unsigned.ipa"
           ls -lh "Sawwaq-${{ matrix.name }}-unsigned.ipa"
           unzip -l "Sawwaq-${{ matrix.name }}-unsigned.ipa" | head -20
+
+      - name: Publish the release the app checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APP=build/MobileDive.xcarchive/Products/Applications/MobileDive.app
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
+          ASSET="esm3ni-$BUILD.ipa"
+          cp "Sawwaq-${{ matrix.name }}-unsigned.ipa" "$ASSET"
+          gh release delete "build-$BUILD" --yes --repo "$GITHUB_REPOSITORY" || true
+          gh release create "build-$BUILD" "$ASSET" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "build $BUILD" \
+            --notes "esm3ni, build $BUILD. Unsigned on purpose: sign it with your own Apple ID, then install it over the previous build."
 
       - uses: actions/upload-artifact@v4
         with:
