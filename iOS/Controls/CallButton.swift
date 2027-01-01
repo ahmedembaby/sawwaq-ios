@@ -28,6 +28,6 @@ struct CallButton: ControlWidget {
             .tint(phase == .stopping ? .orange : phase == .live ? .red : .cyan)
         }
         .displayName("esm3ni")
-        .description("Start or end a esm3ni call.")
+        .description("Start or end an esm3ni call.")
     }
 }
