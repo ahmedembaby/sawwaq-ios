@@ -59,7 +59,7 @@ enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
     /// Said where he picks a provider, not in a footnote. Free tiers are what
     /// pays for the service, so what he says and what is on screen may be kept.
     var logging: String {
-        "المجاني على المزوّد ده غالباً بيتحسب باللي بتبعته. راجع سياسة الخصوصية بتاعته قبل ما تستخدمه على حاجة خاصة."
+        "A free tier usually counts what you send against it. Read the provider's privacy page before you use it on anything private."
     }
 }
 
