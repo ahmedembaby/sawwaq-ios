@@ -69,6 +69,8 @@ struct SettingsPage: View {
                 Outside(title: "Fix a problem", icon: "wrench.and.screwdriver", link: FlightFault.guide)
             }
             FlightSection(title: "About") {
+                UpdateRow()
+                SigningRow()
                 Outside(title: "Privacy", icon: "hand.raised", link: URL(string: "https://skydiveios.com/privacy")!)
                 Outside(title: "GitHub", icon: "chevron.left.forwardslash.chevron.right", link: URL(string: "https://github.com/PallavAg/mobile-dive")!)
                 Outside(title: "@pallavmac on X", icon: "at", link: Maker.x)
