@@ -73,6 +73,14 @@ jobs:
           ls -lh "Sawwaq-${{ matrix.name }}-unsigned.ipa"
           unzip -l "Sawwaq-${{ matrix.name }}-unsigned.ipa" | head -20
 
+      # Before the release, so a failed publish still leaves the file to collect.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa-${{ matrix.name }}
+          path: Sawwaq-${{ matrix.name }}-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish the release the app checks
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,14 +91,17 @@ jobs:
           ASSET="esm3ni-$BUILD.ipa"
           cp "Sawwaq-${{ matrix.name }}-unsigned.ipa" "$ASSET"
           gh release delete "build-$BUILD" --yes --repo "$GITHUB_REPOSITORY" || true
-          gh release create "build-$BUILD" "$ASSET" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "build $BUILD" \
-            --notes "esm3ni, build $BUILD. Unsigned on purpose: sign it with your own Apple ID, then install it over the previous build."
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ipa-${{ matrix.name }}
-          path: Sawwaq-${{ matrix.name }}-unsigned.ipa
-          if-no-files-found: error
-          retention-days: 30
+          # GitHub answered HTTP 500 once. Three tries, a minute apart, and only
+          # the last one decides whether this step fails.
+          for try in 1 2 3; do
+            if gh release create "build-$BUILD" "$ASSET" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "build $BUILD" \
+              --notes "esm3ni, build $BUILD. Unsigned on purpose: sign it with your own Apple ID, then install it over the previous build."; then
+              echo "release build-$BUILD published"
+              exit 0
+            fi
+            echo "::warning::release create failed (try $try)"
+            [ "$try" = 3 ] && exit 1
+            sleep 60
+          done
