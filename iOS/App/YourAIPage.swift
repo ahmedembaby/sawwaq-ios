@@ -31,6 +31,12 @@ private struct MixSections: View {
     var body: some View {
         FlightSection(footer: footer) { Tradeoff(setup: $setup).padding(18) }
         FlightSection {
+            NavigationLink { ProvidersPage() } label: {
+                FlightRow(title: "Providers", note: "Kilo, OpenRouter, Groq and Gemini, with your own keys", icon: "key") {
+                    RowArrow(value: "\(ProviderChain.stored.first?.title ?? "")")
+                }
+            }
+            .buttonStyle(RowButton()).accessibilityIdentifier("ai.providers")
             NavigationLink { HandsPage(hands: $setup.hands) } label: {
                 FlightRow(title: "Sees and taps", icon: "hand.tap") { RowArrow(value: "\(setup.hands.name)") }
             }
