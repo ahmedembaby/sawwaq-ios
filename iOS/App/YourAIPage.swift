@@ -16,7 +16,7 @@ struct YourAIPage: View {
                 }
                 Pick(title: "OpenRouter", note: "Models you choose, experimental", chosen: brain == .mix) { use(.mix) }.accessibilityIdentifier("ai.mix")
             }
-            FlightSection(footer: "أول مزوّد في القايمة هو اللي بيبدأ، والباقي بيشتغل لو وقف.") {
+            FlightSection(footer: "The first provider in the list starts. The rest answer when it cannot.") {
                 NavigationLink { ProvidersPage() } label: {
                     FlightRow(title: "Providers", note: "Kilo, OpenRouter, Groq and Gemini, with your own keys", icon: "key") {
                         RowArrow(value: "\(ProviderChain.stored.first?.title ?? "")")
