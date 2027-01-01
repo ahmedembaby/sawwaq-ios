@@ -1,0 +1,69 @@
+name: ipa
+
+on:
+  push:
+    branches: [main, free]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: main
+            name: upstream
+          - ref: free
+            name: free
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          sudo xcode-select -s /Applications/Xcode_27.3.app || true
+          xcodebuild -version
+          brew install xcodegen
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios
+          xcodegen --version
+
+      - name: Prepare
+        run: FLIGHT_FETCH_LOCKED=1 bash Tools/prepare.sh
+
+      - name: Archive (unsigned)
+        run: |
+          cd build/TestFlight/src
+          xcodebuild -project MobileDive.xcodeproj \
+            -scheme MobileDive \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$GITHUB_WORKSPACE/build/MobileDive.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive | tail -60
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          APP=build/MobileDive.xcarchive/Products/Applications/MobileDive.app
+          ls -la "$APP"
+          echo "--- bundles inside ---"
+          find "$APP" -maxdepth 2 -name "*.appex" -o -maxdepth 2 -name "*.app" | sort
+          rm -rf build/Payload build/Sawwaq-${{ matrix.name }}-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build
+          zip -qry "Sawwaq-${{ matrix.name }}-unsigned.ipa" Payload
+          ls -lh "Sawwaq-${{ matrix.name }}-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa-${{ matrix.name }}
+          path: build/Sawwaq-${{ matrix.name }}-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
