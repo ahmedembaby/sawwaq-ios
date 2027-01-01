@@ -1,8 +1,6 @@
 name: ipa
 
 on:
-  push:
-    branches: [main, free]
   workflow_dispatch:
 
 jobs:
