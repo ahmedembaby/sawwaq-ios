@@ -70,7 +70,7 @@ struct FlightGuide: View {
         if verified {
             if model.brain == .phone { return local }
             return model.brain.routed
-                ? Page(title: "Connect OpenRouter", words: "Your iPhone is ready. Connect the account that runs your own models.")
+                ? Page(title: "Connect your provider", words: "Your iPhone is ready. Add a key for the model you want under Providers.")
                 : Page(title: "Connect ChatGPT", words: "Your iPhone is ready. Skydive comes with ChatGPT Pro and Business Premium. Plus has a limited trial.",
                     note: "Independent app. Sign-in may say Codex.")
         }
@@ -271,7 +271,7 @@ struct FlightGuide: View {
             default: button(PhoneMind.here ? "Set up" : "Download", "connect", action: mind.prepare)
             }
         }
-        else if model.brain.routed { button("Connect OpenRouter", "connect", action: router) }
+        else if model.brain.routed { button("Connect your provider", "connect", action: router) }
         else { button("Sign in with ChatGPT", "connect") { model.signIn() } }
     }
     @ViewBuilder private var otherAccount: some View {
