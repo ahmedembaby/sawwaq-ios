@@ -16,6 +16,14 @@ struct YourAIPage: View {
                 }
                 Pick(title: "OpenRouter", note: "Models you choose, experimental", chosen: brain == .mix) { use(.mix) }.accessibilityIdentifier("ai.mix")
             }
+            FlightSection(footer: "أول مزوّد في القايمة هو اللي بيبدأ، والباقي بيشتغل لو وقف.") {
+                NavigationLink { ProvidersPage() } label: {
+                    FlightRow(title: "Providers", note: "Kilo, OpenRouter, Groq and Gemini, with your own keys", icon: "key") {
+                        RowArrow(value: "\(ProviderChain.stored.first?.title ?? "")")
+                    }
+                }
+                .buttonStyle(RowButton()).accessibilityIdentifier("ai.providers")
+            }
             if brain == .mix { MixSections(setup: $setup) }
             if brain == .phone { MindSections() }
         }
@@ -31,12 +39,6 @@ private struct MixSections: View {
     var body: some View {
         FlightSection(footer: footer) { Tradeoff(setup: $setup).padding(18) }
         FlightSection {
-            NavigationLink { ProvidersPage() } label: {
-                FlightRow(title: "Providers", note: "Kilo, OpenRouter, Groq and Gemini, with your own keys", icon: "key") {
-                    RowArrow(value: "\(ProviderChain.stored.first?.title ?? "")")
-                }
-            }
-            .buttonStyle(RowButton()).accessibilityIdentifier("ai.providers")
             NavigationLink { HandsPage(hands: $setup.hands) } label: {
                 FlightRow(title: "Sees and taps", icon: "hand.tap") { RowArrow(value: "\(setup.hands.name)") }
             }
