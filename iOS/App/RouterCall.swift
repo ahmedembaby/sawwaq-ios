@@ -42,6 +42,9 @@ import Foundation
     /// What it is doing, for the Dynamic Island.
     var onStage: ((CallStage) -> Void)?
 
+    /// Which provider answers, in the owner's order, and its key.
+    private var chain = ProviderChain.stored
+    private var provider: Provider = .openrouter
     private var key = ""
     private var capture: PhoneCapture?
     private var ears: (any CallEars)?
@@ -88,15 +91,21 @@ import Foundation
 
     func connect(account: GlideAccount, capture: PhoneCapture, earlier: String?) async throws {
         if here == nil {
-            guard let key = RouterVault.read() else { throw GlideError.account("Connect OpenRouter first.") }
-            self.key = key
+            chain = ProviderChain.stored
+            guard let first = chain.ready.first else {
+                throw GlideError.account("Add a provider key in Settings, Your AI.")
+            }
+            provider = first
+            key = ProviderKeys.read(first) ?? ""
         }
         self.capture = capture
         history.removeAll { $0["role"] as? String == "system" }
         var greeted = false, failures = 0
         // Only listening needs a lasting line. If it drops, the work goes on.
         while !closed {
-            let ears: any CallEars = here == nil ? RouterEars(key: key, model: setup.ears) : PhoneEars()
+            // ElevenLabs hears through OpenRouter. Without that key, iOS hears instead.
+            let ears: any CallEars = here == nil && provider == .openrouter && !key.isEmpty
+                ? RouterEars(key: key, model: setup.ears) : PhoneEars()
             self.ears = ears
             do {
                 try await ears.open()
@@ -618,7 +627,17 @@ import Foundation
                 let refusal = error as? Refusal
                 onTrouble?("hands \(refusal?.status ?? (error as NSError).code)")
                 // Worth asking again. A refused key or used-up credit isn't.
-                if let refusal, [401, 402, 403].contains(refusal.status) || strikes > 8 { mayRejoin = false; onError?(refusal.fault); return }
+                if let refusal, [401, 402, 403].contains(refusal.status) || strikes > 8 {
+                    // The next provider in his order gets the same request before the call gives up.
+                    if let next = nextProvider(after: provider) {
+                        provider = next
+                        key = ProviderKeys.read(next) ?? ""
+                        note("provider switched to \(next.rawValue)")
+                        strikes = 0
+                        continue
+                    }
+                    mayRejoin = false; onError?(refusal.fault); return
+                }
                 try? await Task.sleep(for: .milliseconds(300))
                 if steps.isEmpty { continue }
             }
@@ -982,11 +1001,12 @@ import Foundation
     /// With `watch`, a screen that moves on ends this with `Moved`, so a new
     /// picture can go out at once instead of an answer to an old one.
     private func ask(_ messages: [[String: Any]], watch: Bool) throws -> AsyncThrowingStream<Piece, Error> {
-        var request = URLRequest(url: URL(string: "https://openrouter.ai/api/v1/chat/completions")!, timeoutInterval: 20)
+        var request = URLRequest(url: provider.endpoint, timeoutInterval: 20)
         request.httpMethod = "POST"
-        request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        // Kilo answers without a key, so the header is only sent when there is one.
+        if !key.isEmpty { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Mobile Dive", forHTTPHeaderField: "X-Title")
+        request.setValue("Sawwaq", forHTTPHeaderField: "X-Title")
         request.networkServiceType = .responsiveData
         request.httpBody = try JSONSerialization.data(withJSONObject: setup.body(messages, hands: hands, folds: capture?.pose?.folds == true))
         let looked = seen, started = now, sent = request
@@ -1002,7 +1022,7 @@ import Foundation
                         for try await byte in bytes { reply.append(byte); if reply.count > 600 { break } }
                         self?.note("HTTP \(status) " + String(decoding: reply, as: UTF8.self))
                         #endif
-                        throw Refusal(status: status)
+                        throw Refusal(status: status, provider: self?.provider ?? .openrouter)
                     }
                     for try await line in bytes.lines {
                         guard line.hasPrefix("data: "), line != "data: [DONE]",
@@ -1185,20 +1205,27 @@ import Foundation
 
     struct Refusal: Error {
         let status: Int
+        var provider: Provider = .openrouter
         var fault: FlightFault {
             switch status {
-            case 400: .service("The model turned down its settings. Look under Your AI, Advanced.", by: "OpenRouter")
-            case 401: .account("OpenRouter didn’t accept the saved key. Connect it again.", at: "OpenRouter")
-            case 404: .service("No service on OpenRouter runs this model with these settings.", by: "OpenRouter")
-            case 402: .service("Your OpenRouter credit has run out.", by: "OpenRouter")
-            case 403: .service("This OpenRouter key isn’t allowed to use the model.", by: "OpenRouter")
-            default: FlightFault.service("OpenRouter couldn’t do that step.", by: "OpenRouter").traced("HTTP \(status)")
+            case 400: .service("The model turned down its settings. Look under Your AI, Advanced.", by: provider.title)
+            case 401: .account("\(provider.title) didn’t accept the saved key. Add it again in Settings, Your AI.", at: provider.title)
+            case 404: .service("No service on \(provider.title) runs this model with these settings.", by: provider.title)
+            case 402: .service("Your \(provider.title) credit has run out.", by: provider.title)
+            case 403: .service("This \(provider.title) key isn’t allowed to use the model.", by: provider.title)
+            default: FlightFault.service("\(provider.title) couldn’t do that step.", by: provider.title).traced("HTTP \(status)")
             }
         }
     }
+    /// The next provider he picked that can answer, after this one.
+    private func nextProvider(after current: Provider) -> Provider? {
+        let ready = chain.ready
+        guard let at = ready.firstIndex(of: current), at + 1 < ready.count else { return nil }
+        return ready[at + 1]
+    }
     /// Opens the connection before the first request needs it.
     private func warm() {
-        guard here == nil else { return }
+        guard here == nil, provider == .openrouter, !key.isEmpty else { return }
         var request = URLRequest(url: URL(string: "https://openrouter.ai/api/v1/key")!, timeoutInterval: 8)
         request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         let http = http
