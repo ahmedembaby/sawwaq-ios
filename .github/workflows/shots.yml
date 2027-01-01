@@ -1,0 +1,71 @@
+name: shots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: xcode-27
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: free
+
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios
+          xcrun simctl list devices available | head -30
+
+      - name: Prepare
+        run: FLIGHT_FETCH_LOCKED=1 bash Tools/prepare.sh
+
+      - name: Build for the simulator
+        run: |
+          set -euo pipefail
+          cd build/TestFlight/src
+          xcodebuild -project MobileDive.xcodeproj -scheme MobileDive \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee /tmp/sim.log | tail -40
+          exit "${PIPESTATUS[0]}"
+
+      - name: Launch and screenshot
+        run: |
+          set -euo pipefail
+          APP=/tmp/dd/Build/Products/Debug-iphonesimulator/MobileDive.app
+          ls -la "$APP"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d=json.load(sys.stdin)['devices']
+for rt, devs in sorted(d.items(), reverse=True):
+    for x in devs:
+        if x.get('isAvailable') and 'iPhone' in x['name']:
+            print(x['udid']); raise SystemExit
+")
+          echo "device $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.ahmedembaby.sawwaq || echo "launch returned $?"
+          sleep 12
+          mkdir -p shots
+          xcrun simctl io "$UDID" screenshot shots/01-launch.png
+          sleep 6
+          xcrun simctl io "$UDID" screenshot shots/02-later.png
+          ls -l shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.png
+          if-no-files-found: warn
+          retention-days: 30
