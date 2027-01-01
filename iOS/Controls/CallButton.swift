@@ -27,7 +27,7 @@ struct CallButton: ControlWidget {
             }
             .tint(phase == .stopping ? .orange : phase == .live ? .red : .cyan)
         }
-        .displayName("Mobile Dive")
-        .description("Start or end a Mobile Dive call.")
+        .displayName("esm3ni")
+        .description("Start or end a esm3ni call.")
     }
 }

@@ -231,7 +231,7 @@ struct LiveView: View {
             }
             if idle {
                 ShareLink(item: Maker.site) { Image(systemName: "square.and.arrow.up") }
-                    .buttonStyle(FlightIconButton()).accessibilityLabel("Share Mobile Dive").accessibilityIdentifier("flight.share")
+                    .buttonStyle(FlightIconButton()).accessibilityLabel("Share esm3ni").accessibilityIdentifier("flight.share")
                 tool("Help", "questionmark", id: "flight.help") { sheet = .help }
                 tool("Settings", "gearshape", id: "flight.settings") { sheet = .settings }
                 if canSkip {
@@ -318,7 +318,7 @@ struct LiveView: View {
         switch model.phase {
         case .idle: return micDenied ? "\(model.brain.name) needs to hear you." : model.checked ? "\(model.brain.name) can control this iPhone. The local VPN is off again." : ""
         case .live: return model.stageWord.map { "\($0)…" } ?? "Use any app. Come back here to reply or stop."
-        case .waking, .connecting, .testing: return "Keep Mobile Dive open."
+        case .waking, .connecting, .testing: return "Keep esm3ni open."
         case .sharing, .stopping: return ""
         }
     }

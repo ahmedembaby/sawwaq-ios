@@ -449,7 +449,7 @@ import Foundation
             }
             note(String(format: "instant %@ %.2fs after the voice, took %.2fs", ok ? "done" : "failed", started - quietAt, now - started))
             if ok {
-                history.append(["role": "user", "content": "The owner says: " + words + "\n(Mobile Dive already did that by itself.)"])
+                history.append(["role": "user", "content": "The owner says: " + words + "\n(esm3ni already did that by itself.)"])
                 history.append(["role": "assistant", "content": "OK."])
                 onStep?(.success)
             } else if !Task.isCancelled { await serve(words, gate: Gate(open: true)) }
@@ -636,7 +636,7 @@ import Foundation
                     } else if gone || strikes > 4 {
                         // The call goes on. Much of it needs no model.
                         finished = true
-                        tell(error is PhoneMind.Jam ? "The AI didn’t load. Restart this iPhone, then call again. I can still open apps, scroll, type and do sums." : gone ? "The AI isn’t set up. Open Mobile Dive, Settings, Your AI. I can still open apps, scroll, type and do sums." : "The AI stopped working on that. Please ask again.")
+                        tell(error is PhoneMind.Jam ? "The AI didn’t load. Restart this iPhone, then call again. I can still open apps, scroll, type and do sums." : gone ? "The AI isn’t set up. Open esm3ni, Settings, Your AI. I can still open apps, scroll, type and do sums." : "The AI stopped working on that. Please ask again.")
                         trail.end(answered, now: now)
                         onStep?(.failed)
                         return

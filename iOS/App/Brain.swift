@@ -13,7 +13,7 @@ enum Brain: String, CaseIterable, Sendable {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: slot) }
     }
     var routed: Bool { self == .mix }
-    /// Mobile Dive takes the steps itself, instead of Skydive.
+    /// esm3ni takes the steps itself, instead of Skydive.
     var own: Bool { self != .skydive }
     /// What this app is called on this phone, in this language.
     static var app: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "esm3ni" }

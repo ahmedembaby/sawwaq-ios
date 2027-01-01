@@ -9,7 +9,7 @@ enum SettingsStep { case signIn, router, pair, test, check, guide, forget }
 enum SpeechChoice {
     static let speaks = "flight.speaks", better = "flight.betterVoice", listens = "flight.listensWhileSpeaking"
     static var aloud: Bool { UserDefaults.standard.bool(forKey: speaks) }
-    /// The microphone stays open while Mobile Dive speaks.
+    /// The microphone stays open while esm3ni speaks.
     static var open: Bool { UserDefaults.standard.object(forKey: listens) as? Bool ?? true }
 }
 
@@ -80,12 +80,12 @@ struct SettingsPage: View {
                 FlightSection {
                     Button { leaving = true } label: { FlightRow(title: "Sign out of \(brain.account)", icon: "rectangle.portrait.and.arrow.right") }
                         .buttonStyle(RowButton()).accessibilityIdentifier("flight.logout")
-                        .confirmationDialog("Sign out of Mobile Dive?", isPresented: $leaving, titleVisibility: .visible) {
+                        .confirmationDialog("Sign out of esm3ni?", isPresented: $leaving, titleVisibility: .visible) {
                             Button("Sign out", role: .destructive, action: signOut)
                         }
                 }
             }
-            Text("Mobile Dive \(Bundle.main.version)\nAn independent app").font(.footnote).foregroundStyle(FlightPalette.detail).lineSpacing(3)
+            Text("esm3ni \(Bundle.main.version)\nAn independent app").font(.footnote).foregroundStyle(FlightPalette.detail).lineSpacing(3)
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).textSelection(.enabled)
         }
         .task(id: scene) {
@@ -110,7 +110,7 @@ private struct Fix: View {
     }
 }
 
-/// The link between Mobile Dive and this iPhone, and what to try when it fails.
+/// The link between esm3ni and this iPhone, and what to try when it fails.
 struct ConnectionPage: View {
     let paired: Bool
     let go: (SettingsStep) -> Void

@@ -107,7 +107,7 @@ import Foundation
                 config.serverAddress="This iPhone"
                 config.disconnectOnSleep=true
                 manager.protocolConfiguration=config
-                manager.localizedDescription="Mobile Dive Local"
+                manager.localizedDescription="esm3ni Local"
             }
             if !manager.isEnabled || manager.isOnDemandEnabled {
                 manager.isOnDemandEnabled=false
