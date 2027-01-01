@@ -21,7 +21,6 @@ jobs:
           brew install xcodegen
           rustup toolchain install 1.95.0 --profile minimal
           rustup target add --toolchain 1.95.0 aarch64-apple-ios
-          xcrun simctl list devices available | head -30
 
       - name: Prepare
         run: FLIGHT_FETCH_LOCKED=1 bash Tools/prepare.sh
@@ -43,19 +42,13 @@ jobs:
           set -euo pipefail
           APP=/tmp/dd/Build/Products/Debug-iphonesimulator/MobileDive.app
           ls -la "$APP"
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-import json,sys
-d=json.load(sys.stdin)['devices']
-for rt, devs in sorted(d.items(), reverse=True):
-    for x in devs:
-        if x.get('isAvailable') and 'iPhone' in x['name']:
-            print(x['udid']); raise SystemExit
-")
+          xcrun simctl list devices available | grep iPhone | head -5
+          UDID=$(xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}')
           echo "device $UDID"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch "$UDID" com.ahmedembaby.sawwaq || echo "launch returned $?"
+          xcrun simctl launch "$UDID" com.ahmedembaby.sawwaq || echo "launch exit $?"
           sleep 12
           mkdir -p shots
           xcrun simctl io "$UDID" screenshot shots/01-launch.png
