@@ -13,8 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ref: main
-            name: upstream
           - ref: free
             name: free
     steps:
