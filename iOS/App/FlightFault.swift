@@ -92,8 +92,8 @@ extension FlightFault {
     /// tunnel app the owner runs. Nothing else can carry it.
     static let tunnelApp = Self(code: 24, title: "Turn on the tunnel app",
         message: "This build has no VPN of its own. It needs another app to return 10.7.0.1 to this iPhone.",
-        steps: ["Open **LocalDevVPN** and turn it on.",
-                "Leave **Device IP** at 10.7.0.1 and **Tunnel IP** at 10.7.1.1.",
+        steps: ["Open **Clash Mi**, choose the **Sawwaq Loopback** profile and connect it.",
+                "Keep it connected. It only returns 10.7.0.1 to this iPhone.",
                 "Come back and tap **Try again**."])
 
     // MARK: 30–39 Opening controls

@@ -1,0 +1,15 @@
+# Sawwaq's loopback profile for Clash Mi: what this iPhone sends to 10.7.0.1
+# comes back to it, which is how an app reaches the phone's own developer
+# services without a Mac. Everything else goes on as it is.
+# Same shape as BariStore's loopback profile (mihomo tun.loopback-address).
+mode: rule
+# No proxy: Clash Mi takes a profile only if it has this key.
+proxies: []
+rules:
+  - MATCH,DIRECT
+tun:
+  enable: true
+  stack: gvisor
+  auto-route: true
+  loopback-address:
+    - 10.7.0.1

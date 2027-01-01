@@ -149,9 +149,11 @@ The profile routes one private address, `10.7.0.1`, back to this iPhone. It has 
 
 This build has no VPN of its own, because a free Apple ID cannot sign a Network Extension. The route from this iPhone back to itself has to come from a tunnel app you run.
 
-1. Open LocalDevVPN and turn it on.
-2. Leave Device IP at `10.7.0.1` and Tunnel IP at `10.7.1.1`.
+1. Install **Clash Mi** (free on the App Store) and add the loopback profile at `docs/loopback.yaml`.
+2. Connect that profile. It returns `10.7.0.1` to this iPhone and sends everything else on as it is.
 3. Come back to Mobile Dive and tap Try again.
+
+LocalDevVPN used to do this and Apple removed it from the App Store on 10 December 2026, so it is not an option for a new install. Karing and sing-box take the same `loopback-address` setting.
 
 The report then says `Route: your VPN`. Keep the tunnel app on for the whole session: iOS runs one VPN at a time, and without it there is no way to reach this iPhone's own developer services.
 
