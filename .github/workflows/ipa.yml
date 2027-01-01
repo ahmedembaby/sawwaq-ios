@@ -24,10 +24,13 @@ jobs:
 
       - name: Toolchain
         run: |
+          set -euo pipefail
           sw_vers
+          sudo xcode-select -s /Applications/Xcode_27.3.app
           xcodebuild -version
-          sudo xcode-select -s /Applications/Xcode_27.3.app || true
-          xcodebuild -version
+          # The runner image ships Xcode without the Metal toolchain component, and
+          # Orb.metal and VoiceGlowShaders.metal need it.
+          xcodebuild -downloadComponent MetalToolchain
           brew install xcodegen
           rustup toolchain install 1.95.0 --profile minimal
           rustup target add --toolchain 1.95.0 aarch64-apple-ios
@@ -38,6 +41,7 @@ jobs:
 
       - name: Archive (unsigned)
         run: |
+          set -euo pipefail
           cd build/TestFlight/src
           xcodebuild -project MobileDive.xcodeproj \
             -scheme MobileDive \
@@ -45,25 +49,34 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$GITHUB_WORKSPACE/build/MobileDive.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            archive | tail -60
+            archive 2>&1 | tee /tmp/archive.log | tail -80
+          # tee hides xcodebuild's exit status without this.
+          exit "${PIPESTATUS[0]}"
 
       - name: Package
         run: |
           set -euo pipefail
           APP=build/MobileDive.xcarchive/Products/Applications/MobileDive.app
-          ls -la "$APP"
-          echo "--- bundles inside ---"
-          find "$APP" -maxdepth 2 -name "*.appex" -o -maxdepth 2 -name "*.app" | sort
-          rm -rf build/Payload build/Sawwaq-${{ matrix.name }}-unsigned.ipa
+          test -d "$APP"
+          echo "--- bundle id ---"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          echo "--- extensions inside ---"
+          find "$APP" -maxdepth 2 -name "*.appex" | sort
+          if [ "${{ matrix.name }}" = "free" ] && find "$APP" -maxdepth 2 -name "MobileDiveRoute.appex" | grep -q .; then
+            echo "::error::free build still carries the packet-tunnel extension"
+            exit 1
+          fi
+          rm -rf build/Payload "Sawwaq-${{ matrix.name }}-unsigned.ipa"
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
-          cd build
-          zip -qry "Sawwaq-${{ matrix.name }}-unsigned.ipa" Payload
+          # ditto, not zip: it keeps symlinks, resource forks and bundle flags.
+          ditto -c -k --sequesterRsrc --keepParent build/Payload "Sawwaq-${{ matrix.name }}-unsigned.ipa"
           ls -lh "Sawwaq-${{ matrix.name }}-unsigned.ipa"
+          unzip -l "Sawwaq-${{ matrix.name }}-unsigned.ipa" | head -20
 
       - uses: actions/upload-artifact@v4
         with:
           name: ipa-${{ matrix.name }}
-          path: build/Sawwaq-${{ matrix.name }}-unsigned.ipa
+          path: Sawwaq-${{ matrix.name }}-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
