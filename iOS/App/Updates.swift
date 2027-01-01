@@ -46,7 +46,8 @@ enum SigningLife {
               let start = text.range(of: "<?xml"),
               let end = text.range(of: "</plist>") else { return nil }
         let plist = String(text[start.lowerBound..<end.upperBound])
-        guard let parsed = try? PropertyListSerialization.propertyList(from: Data(plist.utf8), format: nil) as? [String: Any],
+        guard let raw = try? PropertyListSerialization.propertyList(from: Data(plist.utf8), format: nil),
+              let parsed = raw as? [String: Any],
               let date = parsed["ExpirationDate"] as? Date else { return nil }
         return date
     }
