@@ -42,15 +42,23 @@ jobs:
         run: |
           set -euo pipefail
           cd build/TestFlight/src
+          # errexit would end this before the errors are printed, so it is off here.
+          set +e
           xcodebuild -project MobileDive.xcodeproj \
             -scheme MobileDive \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$GITHUB_WORKSPACE/build/MobileDive.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            archive 2>&1 | tee /tmp/archive.log | tail -80
-          # tee hides xcodebuild's exit status without this.
-          exit "${PIPESTATUS[0]}"
+            archive 2>&1 | tee /tmp/archive.log | tail -40
+          status="${PIPESTATUS[0]}"
+          set -e
+          # The tail above is warnings; a compile error would scroll out of it.
+          if [ "$status" != 0 ]; then
+            echo "--- the errors ---"
+            grep -n "error: " /tmp/archive.log | head -40 || true
+          fi
+          exit "$status"
 
       - name: Package
         run: |

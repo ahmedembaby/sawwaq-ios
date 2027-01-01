@@ -62,7 +62,7 @@ final class PhoneEars: CallEars, @unchecked Sendable {
         SpeechTranscriber(locale: await locale(), transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
     }
     private static func dictation() async -> DictationTranscriber {
-        DictationTranscriber(locale: await locale(), transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+        DictationTranscriber(locale: await locale(), contentHints: [], transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
     }
     /// Downloads Apple's speech files for this language, if they aren't here yet.
     static func install() async throws {
