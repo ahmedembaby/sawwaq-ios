@@ -8,10 +8,10 @@ struct FlightTitle: View {
     var words = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.largeTitle.weight(.semibold)).tracking(-0.9).lineSpacing(-2)
+            Text(ar(title)).font(.largeTitle.weight(.semibold)).tracking(-0.9).lineSpacing(-2)
                 .accessibilityAddTraits(.isHeader)
             if !words.isEmpty {
-                Text(words).font(.body).foregroundStyle(FlightPalette.detail).lineSpacing(3)
+                Text(ar(words)).font(.body).foregroundStyle(FlightPalette.detail).lineSpacing(3)
             }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -48,7 +48,7 @@ struct FlightSteps: View {
                                     .frame(maxHeight: .infinity)
                             }
                         }
-                    Text(Self.styled(step)).font(.body).lineSpacing(3)
+                    Text(Self.styled(ar(step))).font(.body).lineSpacing(3)
                         .foregroundStyle(now == nil || now == index ? FlightPalette.ink : FlightPalette.detail)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 3).padding(.bottom, index + 1 < steps.count ? 26 : 0)
@@ -56,7 +56,7 @@ struct FlightSteps: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Step \(index + 1). \(Self.plain(step))")
+                .accessibilityLabel("Step \(index + 1). \(Self.plain(ar(step)))")
             }
         }
         .multilineTextAlignment(.leading)
