@@ -15,8 +15,10 @@ enum Brain: String, CaseIterable, Sendable {
     var routed: Bool { self == .mix }
     /// Mobile Dive takes the steps itself, instead of Skydive.
     var own: Bool { self != .skydive }
+    /// What this app is called on this phone, in this language.
+    static var app: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "esm3ni" }
     /// What the app calls it in a sentence or on a button.
-    var name: String { own ? "Mobile Dive" : "Skydive" }
+    var name: String { own ? Self.app : "Skydive" }
     /// What a call needs first: an account, or the model made ready.
     var account: String {
         switch self {

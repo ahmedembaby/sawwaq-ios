@@ -218,7 +218,7 @@ struct LiveView: View {
         HStack(spacing: 0) {
             HStack(spacing: 6) {
                 FlightPointer().fill(FlightPalette.ink).frame(width: 17, height: 17).accessibilityHidden(true)
-                Text("Mobile Dive").font(.headline).tracking(-0.3)
+                Text(verbatim: Brain.app).font(.headline).tracking(-0.3)
                     .lineLimit(1).minimumScaleFactor(0.72).accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 8)
@@ -317,7 +317,7 @@ struct LiveView: View {
         if !model.status.isEmpty && model.phase != .idle { return model.status }
         switch model.phase {
         case .idle: return micDenied ? "\(model.brain.name) needs to hear you." : model.checked ? "\(model.brain.name) can control this iPhone. The local VPN is off again." : ""
-        case .live: return "Use any app. Come back here to reply or stop."
+        case .live: return model.stageWord.map { "\($0)…" } ?? "Use any app. Come back here to reply or stop."
         case .waking, .connecting, .testing: return "Keep Mobile Dive open."
         case .sharing, .stopping: return ""
         }

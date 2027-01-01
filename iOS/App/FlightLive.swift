@@ -28,6 +28,8 @@ import AVFAudio
     private(set) var airplane:AirplaneChange?
     @Published private(set) var level:Float=0
     @Published private(set) var lastAnswer:String?
+    /// What the call is doing now, in one word, for the screen he is looking at.
+    @Published private(set) var stageWord:String?
     /// A step Skydive won't take without its owner.
     @Published private(set) var ask:OwnerAsk?
     @Published private(set) var activeSeconds=0
@@ -718,7 +720,10 @@ import AVFAudio
         }
         service.onFrame={ [weak self] in if self?.ticket==id {self?.frames+=1} }
         (service as? RouterCall)?.controls={ [weak self] in await self?.driver?.controls() }
-        (service as? RouterCall)?.onStage={ [weak self] in if self?.ticket==id {self?.activity.show($0)} }
+        (service as? RouterCall)?.onStage={ [weak self] in guard let self,self.ticket==id else {return}
+            self.stageWord=$0.kind.word
+            self.activity.show($0)
+        }
         service.onError={ [weak self,weak service] reason in
             if let self,let service {self.dropped(id,service,reason,code:"service-end")}
         }
@@ -1036,6 +1041,7 @@ import AVFAudio
     func stop(){follow=nil;tries=9;finish(nil,code:"stopped")}
     private func finish(_ reason:FlightFault?,code:String){
         guard phase != .idle && phase != .stopping else {return}
+        stageWord=nil
         let grace=app.beginBackgroundTask(withName:"Close local control")
         endPickerTime()
         frontWatch?.cancel()

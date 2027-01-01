@@ -97,6 +97,7 @@ import Foundation
             }
             provider = first
             key = ProviderKeys.read(first) ?? ""
+            fit(first)
         }
         self.capture = capture
         history.removeAll { $0["role"] as? String == "system" }
@@ -534,6 +535,8 @@ import Foundation
         func keep() { if !kept { kept = true; history.append(request) } }
         var talked = false
         var actedAt: Double?, restarts = 0
+        /// Answers that came back empty, and errors that carried no answer at all.
+        var empty = 0, drops = 0, blind = 0
         for turn in 0..<50 {
             guard active, !Task.isCancelled else { return }
             // After one start-over the screen has to rest, or a long animation
@@ -557,7 +560,22 @@ import Foundation
                 try? await Task.sleep(for: .milliseconds(300))
                 guard active, !Task.isCancelled else { return }
             }
-            guard let picture = await picture(after: actedAt) else { try? await Task.sleep(for: .milliseconds(100)); continue }
+            guard let picture = await picture(after: actedAt) else {
+                // Nothing to look at means nothing can be done, whatever the model says.
+                blind += 1
+                counters["blind", default: 0] += 1
+                if blind >= 3 {
+                    finished = true
+                    counters["blind-stopped", default: 0] += 1
+                    tell("I can’t see your screen. Check that screen sharing is still on, then ask again.")
+                    trail.end("", now: now)
+                    onStep?(.failed)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+                continue
+            }
+            blind = 0
             if restarts == 0 { stage.step += 1 }
             think()
             let asked = now
@@ -626,17 +644,27 @@ import Foundation
                 }
                 let refusal = error as? Refusal
                 onTrouble?("hands \(refusal?.status ?? (error as NSError).code)")
-                // Worth asking again. A refused key or used-up credit isn't.
-                if let refusal, [401, 402, 403].contains(refusal.status) || strikes > 8 {
+                // An error with no answer behind it is a connection problem, not a bad step.
+                if refusal == nil { drops += 1 } else { drops = 0 }
+                counters[refusal.map { "http-\($0.status)" } ?? "no-answer", default: 0] += 1
+                // Worth asking again. A refused key, used-up credit, a model that isn't
+                // there, a full free tier, or no connection at all isn't.
+                // Only a call that goes out to a provider can move to another one.
+                let hopeless = here == nil && (refusal.map { [401, 402, 403, 404, 429].contains($0.status) } ?? drops >= 3)
+                if hopeless || (here == nil && strikes > 8) {
                     // The next provider in his order gets the same request before the call gives up.
                     if let next = nextProvider(after: provider) {
                         provider = next
                         key = ProviderKeys.read(next) ?? ""
+                        fit(next)
                         note("provider switched to \(next.rawValue)")
-                        strikes = 0
+                        strikes = 0; drops = 0
                         continue
                     }
-                    mayRejoin = false; onError?(refusal.fault); return
+                    mayRejoin = false
+                    let code = error as NSError
+                    onError?(refusal?.fault ?? FlightFault.service("\(provider.title) didn’t answer. Check your connection, then ask again.", by: provider.title).traced("\(code.domain) \(code.code)"))
+                    return
                 }
                 try? await Task.sleep(for: .milliseconds(300))
                 if steps.isEmpty { continue }
@@ -652,6 +680,30 @@ import Foundation
             if timings.count > 200 { timings.removeFirst(100) }
             if turn == 0 { requests += 1; firsts.append((first == 0 ? now : first) - quietAt) } else if before > 0 { paces.append((first == 0 ? now : first) - before) }
             before = first == 0 ? now : first
+            if steps.isEmpty, said.isEmpty, here == nil {
+                // Nothing came back at all: no words and no steps. Calling that "Done."
+                // is how a call ends with the screen untouched and no reason on it.
+                empty += 1
+                counters["empty-answer", default: 0] += 1
+                note("\(provider.title) sent nothing back")
+                if empty >= 2, let next = nextProvider(after: provider) {
+                    provider = next
+                    key = ProviderKeys.read(next) ?? ""
+                    fit(next)
+                    note("provider switched to \(next.rawValue)")
+                    strikes = 0; empty = 0
+                    continue
+                }
+                if empty >= 2 {
+                    finished = true
+                    mayRejoin = false
+                    tell("\(provider.title) sent nothing back. Its free tier may be busy. Try again in a minute.")
+                    trail.end("", now: now)
+                    onStep?(.failed)
+                    return
+                }
+                continue
+            }
             if steps.isEmpty {
                 // Plain words are an answer too.
                 history.append(["role": "assistant", "content": said.isEmpty ? "Done." : said])
@@ -659,6 +711,7 @@ import Foundation
                 finished = true
                 return
             }
+            empty = 0
             if here != nil, let choice {
                 let result = outcomes.first
                 trail.did(choice, trouble: result?.ok == false ? result?.note : nil)
@@ -1008,7 +1061,18 @@ import Foundation
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Sawwaq", forHTTPHeaderField: "X-Title")
         request.networkServiceType = .responsiveData
-        request.httpBody = try JSONSerialization.data(withJSONObject: setup.body(messages, hands: hands, folds: capture?.pose?.folds == true))
+        // OpenRouter's own fields mean nothing to the other three, and one of them
+        // may refuse the whole request over them.
+        var body = setup.body(messages, hands: hands, folds: capture?.pose?.folds == true)
+        if provider != .openrouter {
+            body["provider"] = nil
+            body["usage"] = nil
+            body["reasoning"] = nil
+        }
+        // Gemini thinks before it answers, and its thoughts come out of the same
+        // allowance, which can leave the answer itself empty.
+        if provider == .gemini { body["reasoning_effort"] = "low" }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let looked = seen, started = now, sent = request
         return AsyncThrowingStream { feed in
             var chosen = false
@@ -1022,7 +1086,7 @@ import Foundation
                         for try await byte in bytes { reply.append(byte); if reply.count > 600 { break } }
                         self?.note("HTTP \(status) " + String(decoding: reply, as: UTF8.self))
                         #endif
-                        throw Refusal(status: status, provider: self?.provider ?? .openrouter)
+                        throw Refusal(status: status, provider: self?.provider ?? .openrouter, model: self?.hands.id ?? "")
                     }
                     for try await line in bytes.lines {
                         guard line.hasPrefix("data: "), line != "data: [DONE]",
@@ -1206,16 +1270,28 @@ import Foundation
     struct Refusal: Error {
         let status: Int
         var provider: Provider = .openrouter
+        var model = ""
         var fault: FlightFault {
             switch status {
-            case 400: .service("The model turned down its settings. Look under Your AI, Advanced.", by: provider.title)
+            case 400: .service("The model turned down its settings. Look under Your AI, Advanced.", by: provider.title).traced("HTTP 400 \(model)")
             case 401: .account("\(provider.title) didn’t accept the saved key. Add it again in Settings, Your AI.", at: provider.title)
-            case 404: .service("No service on \(provider.title) runs this model with these settings.", by: provider.title)
+            case 404: .service("\(provider.title) has no model called \(model.isEmpty ? "that one" : model). Pick another under Your AI.", by: provider.title)
             case 402: .service("Your \(provider.title) credit has run out.", by: provider.title)
             case 403: .service("This \(provider.title) key isn’t allowed to use the model.", by: provider.title)
+            case 429: .service("\(provider.title) is getting too many requests right now. Try again in a minute.", by: provider.title)
             default: FlightFault.service("\(provider.title) couldn’t do that step.", by: provider.title).traced("HTTP \(status)")
             }
         }
+    }
+    /// Each provider names its models its own way. The saved one is OpenRouter's,
+    /// so any other provider would be asked for a model it has never heard of.
+    private func fit(_ provider: Provider) {
+        let id = chain.model(provider).trimmingCharacters(in: .whitespacesAndNewlines)
+        var model = setup.fitted
+        if provider != .openrouter, !id.isEmpty, id != model.id {
+            model = RouterModel(id: id, name: id, maker: provider.title, pixels: RouterModel.counted(id))
+        }
+        hands = model
     }
     /// The next provider he picked that can answer, after this one.
     private func nextProvider(after current: Provider) -> Provider? {
