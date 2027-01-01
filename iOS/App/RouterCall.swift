@@ -659,7 +659,7 @@ import Foundation
                 // Worth asking again. A refused key, used-up credit, a model that isn't
                 // there, a full free tier, or no connection at all isn't.
                 // Only a call that goes out to a provider can move to another one.
-                let hopeless = here == nil && (refusal.map { [401, 402, 403, 404, 429].contains($0.status) } ?? drops >= 3)
+                let hopeless = here == nil && (refusal.map { [401, 402, 403, 404, 429].contains($0.status) } ?? (drops >= 3))
                 if hopeless || (here == nil && strikes > 8) {
                     // The next provider in his order gets the same request before the call gives up.
                     if let next = nextProvider(after: provider) {
