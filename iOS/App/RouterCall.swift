@@ -119,6 +119,15 @@ import Foundation
                     greeted = true
                     active = true
                     warm()
+                    // Apple's recognizer is built for one language. When this iPhone has no
+                    // voice for the one it is set to, the call goes on in English, and
+                    // hearing nothing is worse than being told why.
+                    if here == nil, ears is PhoneEars, let mine = Locale.current.language.languageCode?.identifier {
+                        let heard = await PhoneEars.locale().language.languageCode?.identifier ?? "en"
+                        if heard != mine {
+                            tell("This iPhone has no speech recognition for \(mine), so I’m listening in \(heard.uppercased()). Words said in \(mine) won’t be understood.")
+                        }
+                    }
                     pump = Task { [weak self] in
                         while !Task.isCancelled {
                             try? await Task.sleep(for: .milliseconds(20))
