@@ -22,7 +22,7 @@ struct MoreOptions: View {
                 NavigationLink {
                     ChoicePage(title: "OpenRouter") { RouterWords() } bottom: { RouterButtons(connect: connect, paste: paste) }
                 } label: {
-                    FlightRow(title: "OpenRouter", note: "Runs a model you choose. Pay as you go.", icon: "slider.horizontal.3") { RowArrow() }
+                    FlightRow(title: "Your provider", note: "A model you choose: Kilo, OpenRouter, Groq or Gemini.", icon: "slider.horizontal.3") { RowArrow() }
                 }
                 .buttonStyle(RowButton()).accessibilityIdentifier("options.router")
             }
@@ -64,7 +64,7 @@ private struct Comparison: View {
     private static let ways = [
         Way(name: "ChatGPT", accuracy: 4, speed: 4, cost: "Part of your plan", sees: "OpenAI", limit: "Not in every plan or region"),
         Way(name: "Local", accuracy: 2, speed: 2, cost: "Free", sees: "No one", limit: "Gets lost in bigger tasks"),
-        Way(name: "OpenRouter", accuracy: 3, speed: 3, cost: "About 7¢ a request", sees: "The model’s maker", limit: "Costs add up"),
+        Way(name: "Your provider", accuracy: 3, speed: 3, cost: "Free tiers, or what you use", sees: "The model’s maker", limit: "Free tiers are slower"),
     ]
     @Environment(\.dynamicTypeSize) private var type
 
