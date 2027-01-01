@@ -48,7 +48,9 @@ enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
     var models: [String] {
         switch self {
         case .kilo: ["nvidia/nemotron-3.5-super-vl:free", "kilo-auto/free"]
-        case .openrouter: []
+        // A router over OpenRouter's free models, so the default costs nothing and
+        // survives one of them being out. See and taps can pick a named one.
+        case .openrouter: ["openrouter/free"]
         // Groq retired its Llama 4 models: Scout on 17 July 2026, Maverick on
         // 9 March 2026. Qwen 3.8 27B is its multimodal model with tool use.
         case .groq: ["qwen/qwen3.8-27b"]
@@ -126,8 +128,14 @@ enum ProviderTrouble: LocalizedError {
 /// The order he wants them tried in, and the model he picked for each. The
 /// first one that answers does the step; the rest are the fallback.
 struct ProviderChain: Codable, Equatable, Sendable {
-    var order: [Provider] = [.kilo, .openrouter, .groq, .gemini]
+    /// Free first, and the one that needs no key last: needing no key is not
+    /// evidence that a provider answers.
+    var order: [Provider] = [.gemini, .groq, .openrouter, .kilo]
     var models: [String: String] = [:]
+    /// The provider that last chose a step here. A call starts with it.
+    var lastGood: Provider?
+    /// Providers that answered 429 or 503, and the second they can be asked again.
+    var cooling: [String: Double]?
 
     func model(_ provider: Provider) -> String {
         let chosen = models[provider.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -136,7 +144,28 @@ struct ProviderChain: Codable, Equatable, Sendable {
 
     /// Ready to answer, in his order: a key where one is needed, and a model.
     var ready: [Provider] {
-        order.filter { ProviderKeys.saved($0) && !model($0).isEmpty }
+        let live = order.filter { ProviderKeys.saved($0) && !model($0).isEmpty }
+        // One that answered before goes first, then one that has not asked to wait.
+        let now = Date().timeIntervalSince1970
+        func score(_ provider: Provider) -> Int {
+            (provider == lastGood ? 0 : 2) + ((cooling?[provider.rawValue] ?? 0) > now ? 1 : 0)
+        }
+        return live.enumerated().sorted { score($0.element) == score($1.element) ? $0.offset < $1.offset : score($0.element) < score($1.element) }.map { $0.element }
+    }
+
+    /// Remembers that this provider asked to be left alone for a while.
+    mutating func cool(_ provider: Provider, for seconds: Double) {
+        var cooling = cooling ?? [:]
+        cooling[provider.rawValue] = Date().timeIntervalSince1970 + seconds
+        self.cooling = cooling
+    }
+
+    /// Remembers that this provider did the work, so the next call starts with it.
+    mutating func worked(_ provider: Provider) {
+        lastGood = provider
+        var cooling = cooling ?? [:]
+        cooling[provider.rawValue] = nil
+        self.cooling = cooling
     }
 
     var first: Provider? { ready.first }

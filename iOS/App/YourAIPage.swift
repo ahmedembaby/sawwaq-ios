@@ -204,7 +204,13 @@ private struct HandsPage: View {
         }
     }
     private func row(_ model: RouterModel) -> some View {
-        Pick(title: "\(model.name)", note: "\(facts(model))", chosen: model.id == hands.id) { hands = model }
+        Pick(title: "\(model.name)", note: "\(facts(model))", chosen: model.id == hands.id) {
+            hands = model
+            // The call asks OpenRouter for whatever is chosen here, so the two agree.
+            var chain = ProviderChain.stored
+            chain.models[Provider.openrouter.rawValue] = model.id
+            ProviderChain.stored = chain
+        }
     }
     private func facts(_ model: RouterModel) -> String {
         [model.free == true ? "Free, slower" : nil, model.maker, model.pace.map(ModelPrice.seconds), model.passed.map { "\($0) of \(RouterModel.trials)" },

@@ -1056,7 +1056,7 @@ import AVFAudio
         phase = .stopping
         let path=link
         if started>0 {
-            path?.fact("Call","\(Int(now-started)) s · \(taps) taps · \(switches) app switches · \(session?.errors ?? 0) Skydive errors")
+            path?.fact("Call","\(Int(now-started)) s · \(taps) taps · \(switches) app switches · \(session?.errors ?? 0) \(brain.routed ? "provider" : brain.name) errors")
         }
         if let shared=capture?.note {path?.fact("Shared picture",shared)}
         path?.mark(code,note:reason?.label)

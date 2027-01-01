@@ -481,6 +481,7 @@ import Foundation
         var done = 0, toldWaiting = false
         /// Every provider that refused this request, in the order they were asked.
         var tried = [String]()
+        var askedProviders = [Provider]()
         var opened = ""
         if let ahead, await ahead.done.value { opened = "\n(You already opened \(ahead.app) while they were talking.)" }
         let request: [String: Any] = ["role": "user", "content": "The owner says: " + words + opened]
@@ -682,13 +683,18 @@ import Foundation
                 if refusal == nil { drops += 1 } else { drops = 0 }
                 counters[refusal.map { "http-\($0.status)" } ?? "no-answer", default: 0] += 1
                 tried.append("\(provider.title) \(refusal?.status ?? (error as NSError).code)")
+                askedProviders.append(provider)
                 // Worth asking again. A refused key, used-up credit, a model that isn't
                 // there, a full free tier, or no connection at all isn't.
                 // Only a call that goes out to a provider can move to another one.
-                let hopeless = here == nil && (refusal.map { [401, 402, 403, 404, 429].contains($0.status) || ($0.status >= 500 && strikes >= 2) } ?? (drops >= 3))
+                let hopeless = here == nil && (refusal.map { [400, 401, 402, 403, 404, 429].contains($0.status) || ($0.status >= 500 && strikes >= 2) } ?? (drops >= 3))
+                // A provider that says "wait" is left alone for a while, so the next
+                // request starts with something that is not at its limit.
+                if let refusal, refusal.status == 429 { chain.cool(provider, for: 60); ProviderChain.stored = chain }
+                if let refusal, refusal.status >= 500 { chain.cool(provider, for: 30); ProviderChain.stored = chain }
                 if hopeless || (here == nil && strikes > 8) {
-                    // The next provider in his order gets the same request before the call gives up.
-                    if let next = nextProvider(after: provider) {
+                    // The next provider he has not tried yet gets the same request.
+                    if let next = untried(askedProviders) {
                         provider = next
                         key = ProviderKeys.read(next) ?? ""
                         fit(next)
@@ -724,7 +730,7 @@ import Foundation
                 empty += 1
                 counters["empty-answer", default: 0] += 1
                 note("\(provider.title) sent nothing back")
-                if empty >= 2, let next = nextProvider(after: provider) {
+                if empty >= 2, let next = untried(askedProviders) {
                     provider = next
                     key = ProviderKeys.read(next) ?? ""
                     fit(next)
@@ -750,6 +756,10 @@ import Foundation
                 return
             }
             empty = 0
+            if here == nil, outcomes.contains(where: \.ok) {
+                chain.worked(provider)
+                ProviderChain.stored = chain
+            }
             if here != nil, let choice {
                 let result = outcomes.first
                 trail.did(choice, trouble: result?.ok == false ? result?.note : nil)
@@ -1325,11 +1335,15 @@ import Foundation
     /// so any other provider would be asked for a model it has never heard of.
     private func fit(_ provider: Provider) {
         let id = chain.model(provider).trimmingCharacters(in: .whitespacesAndNewlines)
-        var model = setup.fitted
-        if provider != .openrouter, !id.isEmpty, id != model.id {
-            model = RouterModel(id: id, name: id, maker: provider.title, pixels: RouterModel.counted(id))
-        }
-        hands = model
+        // His own pick keeps its settings; anything else is the provider's own model.
+        guard !id.isEmpty, id != setup.hands.id else { hands = setup.fitted; return }
+        hands = RouterModel(id: id, name: id, maker: provider.title, pixels: RouterModel.counted(id), chains: id.hasPrefix("openai/") ? true : nil)
+    }
+    /// The first provider that can answer and has not been asked already. Working
+    /// from what was asked, not from a position in the list, means a provider that
+    /// just moved because it asked to wait cannot be picked twice.
+    private func untried(_ asked: [Provider]) -> Provider? {
+        chain.ready.first { !asked.contains($0) }
     }
     /// The next provider he picked that can answer, after this one.
     private func nextProvider(after current: Provider) -> Provider? {
