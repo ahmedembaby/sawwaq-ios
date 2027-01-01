@@ -307,3 +307,12 @@
 "It is first now" = "بقى الأول";
 "Copy the key first, then tap here" = "انسخ المفتاح الأول، وبعدين دوس هنا";
 "Key saved, and this provider is first" = "المفتاح اتخزن، والمزوّد ده بقى الأول";
+
+"Your provider" = "مزوّدك";
+"your provider" = "مزوّدك";
+"Connect your provider" = "اربط مزوّدك";
+"Your iPhone is ready. Add a key for the model you want under Providers." = "الآيفون جاهز. ضيف مفتاح الموديل اللي عايزه من شاشة المزوّدين.";
+"Kilo, OpenRouter, Groq or Gemini, with your own key" = "Kilo أو OpenRouter أو Groq أو Gemini، بمفتاحك إنت";
+"A model you choose: Kilo, OpenRouter, Groq or Gemini." = "موديل تختاره إنت: Kilo أو OpenRouter أو Groq أو Gemini.";
+"Free tiers, or what you use" = "فري، أو حسب استخدامك";
+"Free tiers are slower" = "الفري أبطأ";
