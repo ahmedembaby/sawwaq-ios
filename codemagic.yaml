@@ -1,0 +1,72 @@
+# The same unsigned IPA the GitHub workflow makes, for when GitHub's macOS
+# runners are not available. Free tier: 250 macOS minutes a month, one build at
+# a time, so this is the fallback and not the default.
+workflows:
+  ipa:
+    name: esm3ni unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      vars:
+        FLIGHT_FETCH_LOCKED: "1"
+        XCODE_PROJECT_DIR: build/TestFlight/src
+      # A Codemagic variable group holding GITHUB_TOKEN, only needed to publish
+      # the release the app checks for updates. The build itself needs nothing.
+      groups:
+        - github
+    scripts:
+      - name: Toolchain
+        script: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.3.app || xcode-select -p
+          xcodebuild -version
+          # The image ships Xcode without the Metal toolchain, and Orb.metal and
+          # VoiceGlowShaders.metal need it.
+          xcodebuild -downloadComponent MetalToolchain
+          brew install xcodegen
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios
+          xcodegen --version
+      - name: Prepare
+        script: |
+          set -euo pipefail
+          bash Tools/prepare.sh
+      - name: Archive
+        script: |
+          set -euo pipefail
+          cd "$XCODE_PROJECT_DIR"
+          xcodebuild -project MobileDive.xcodeproj -scheme MobileDive \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/MobileDive.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive
+      - name: Package
+        script: |
+          set -euo pipefail
+          APP="$CM_BUILD_DIR/build/MobileDive.xcarchive/Products/Applications/MobileDive.app"
+          test -d "$APP"
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          find "$APP" -maxdepth 2 -name "*.appex" | sort
+          rm -rf "$CM_BUILD_DIR/build/Payload"
+          mkdir -p "$CM_BUILD_DIR/build/Payload"
+          cp -R "$APP" "$CM_BUILD_DIR/build/Payload/"
+          cd "$CM_BUILD_DIR/build"
+          ditto -c -k --sequesterRsrc --keepParent Payload "$CM_BUILD_DIR/esm3ni-$BUILD.ipa"
+          ls -lh "$CM_BUILD_DIR/esm3ni-$BUILD.ipa"
+      - name: Publish the release the app checks
+        script: |
+          set -euo pipefail
+          if [ -z "${GITHUB_TOKEN:-}" ]; then echo "no GITHUB_TOKEN, skipping the release"; exit 0; fi
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$CM_BUILD_DIR/build/MobileDive.xcarchive/Products/Applications/MobileDive.app/Info.plist")
+          export GH_TOKEN="$GITHUB_TOKEN"
+          gh release delete "build-$BUILD" --yes --repo ahmedembaby/sawwaq-ios || true
+          gh release create "build-$BUILD" "$CM_BUILD_DIR/esm3ni-$BUILD.ipa" \
+            --repo ahmedembaby/sawwaq-ios \
+            --title "build $BUILD" \
+            --notes "esm3ni, build $BUILD. Unsigned on purpose: sign it with your own Apple ID, then install it over the previous build."
+    artifacts:
+      - "*.ipa"
+    publishing:
+      email:
+        recipients: []
