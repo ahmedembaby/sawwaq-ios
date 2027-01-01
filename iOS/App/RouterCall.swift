@@ -476,6 +476,9 @@ import Foundation
     private func serve(_ words: String, gate: Gate, ahead: (app: String, done: Task<Bool, Never>)? = nil) async {
         if quietAt == 0 { quietAt = now }
         here?.wake()
+        let began = now
+        /// Steps actually carried out, and whether waiting has been said out loud.
+        var done = 0, toldWaiting = false
         var opened = ""
         if let ahead, await ahead.done.value { opened = "\n(You already opened \(ahead.app) while they were talking.)" }
         let request: [String: Any] = ["role": "user", "content": "The owner says: " + words + opened]
@@ -548,6 +551,23 @@ import Foundation
         var empty = 0, drops = 0, blind = 0
         for turn in 0..<50 {
             guard active, !Task.isCancelled else { return }
+            // A provider that keeps taking time and never acts must not hold the call
+            // open with "Thinking" on the screen and nothing else.
+            let budget: Double = here == nil ? 45 : 180
+            if now - began > budget {
+                finished = true
+                counters["too-slow", default: 0] += 1
+                tell(done == 0
+                     ? "\(provider.title) took \(Int(now - began)) seconds and never chose a step. Try again, or pick another provider under Your AI."
+                     : "\(provider.title) took \(Int(now - began)) seconds over \(done) steps and got stuck. Try again.")
+                trail.end(answered, now: now)
+                onStep?(.failed)
+                return
+            }
+            if !toldWaiting, done == 0, now - began > 12 {
+                toldWaiting = true
+                show(.thinking, "Waiting for \(provider.title)…")
+            }
             // After one start-over the screen has to rest, or a long animation
             // would cost a request for every frame.
             if turn > 0 || now - changedAt < 0.13 { await settle(since: changedAt - 0.001, least: 0, most: restarts > 0 ? 1.5 : 0.5, rest: restarts > 0 ? 0.22 : 0.12) }
@@ -605,6 +625,7 @@ import Foundation
                 let result = await carryOut(step, words: words, first: index == 0, moved: &moved, jumped: &jumped, patience: &patience, over: &over)
                 guard !Task.isCancelled else { return false }
                 outcomes.append(result)
+                if result.ok { done += 1 }
                 return true
             }
             do {

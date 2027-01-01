@@ -162,7 +162,13 @@ private struct HandsPage: View {
     private var found: [RouterModel] {
         let words = query.trimmingCharacters(in: .whitespaces)
         let known = Set(RouterModel.tested.map(\.id))
-        return others.filter { !known.contains($0.id) && (words.isEmpty || $0.name.localizedStandardContains(words) || $0.maker.localizedStandardContains(words)) }
+        return others.filter { !known.contains($0.id) && $0.free != true && (words.isEmpty || $0.name.localizedStandardContains(words) || $0.maker.localizedStandardContains(words)) }
+    }
+    /// No charge, and both things a step needs: a picture in, steps out.
+    private var free: [RouterModel] {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        return others.filter { $0.free == true && (words.isEmpty || $0.name.localizedStandardContains(words) || $0.maker.localizedStandardContains(words)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     var body: some View {
         ChoicePage(title: "Sees and taps") {
@@ -173,6 +179,14 @@ private struct HandsPage: View {
             }
             if !RouterModel.tested.contains(where: { $0.id == hands.id }), query.isEmpty {
                 FlightSection(title: "Your pick", inset: 18) { row(hands) }
+            }
+            FlightSection(title: "Free on OpenRouter", footer: "No charge, but slower, and capped per minute and per day. Each step still sends a picture of your screen.", inset: 18) {
+                if free.isEmpty {
+                    Text(others.isEmpty ? (failed ? "Couldn’t load the list. Check your connection." : "Loading…") : "No free model matches.")
+                        .font(.subheadline).foregroundStyle(FlightPalette.detail).padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ForEach(free.prefix(12)) { model in row(model) }
+                }
             }
             FlightSection(title: "Everything else on OpenRouter", footer: "Not tested by us. Some will miss.", inset: 18) {
                 if found.isEmpty {
@@ -193,7 +207,7 @@ private struct HandsPage: View {
         Pick(title: "\(model.name)", note: "\(facts(model))", chosen: model.id == hands.id) { hands = model }
     }
     private func facts(_ model: RouterModel) -> String {
-        [model.maker, model.pace.map(ModelPrice.seconds), model.passed.map { "\($0) of \(RouterModel.trials)" },
+        [model.free == true ? "Free, slower" : nil, model.maker, model.pace.map(ModelPrice.seconds), model.passed.map { "\($0) of \(RouterModel.trials)" },
          model.each.map { (model.pace == nil && $0 >= 1 ? "about " : "") + ModelPrice.words($0) }]
             .compactMap { $0 }.joined(separator: " · ")
     }

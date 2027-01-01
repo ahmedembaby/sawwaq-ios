@@ -13,6 +13,8 @@ struct RouterModel: Codable, Identifiable, Hashable, Sendable {
     var reasoning: String?
     /// More request settings as JSON, such as a faster service tier.
     var extra: String?
+    /// OpenRouter's free tier: no charge, a cap on requests, and slower.
+    var free: Bool?
     /// Our own test, if it took part: seconds to choose a step, requests done
     /// right out of `trials`, and what ten requests cost in US cents.
     var pace: Double?
@@ -163,7 +165,9 @@ enum RouterCatalog {
     static func read(_ data: Data) -> [RouterModel] {
         let all = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
         return all.compactMap { entry in
-            guard let id = entry["id"] as? String, !id.contains(":"), !id.hasPrefix("~"), !id.hasPrefix("openrouter/"),
+            guard let id = entry["id"] as? String, !id.hasPrefix("~"), !id.hasPrefix("openrouter/"),
+                  // A colon picks how a model runs. Only "free" is a model of its own.
+                  id.split(separator: ":").dropFirst().allSatisfy({ $0 == "free" }),
                   let shape = entry["architecture"] as? [String: Any],
                   (shape["input_modalities"] as? [String])?.contains("image") == true, (shape["output_modalities"] as? [String])?.contains("text") == true,
                   (entry["supported_parameters"] as? [String])?.contains("tools") == true else { return nil }
@@ -176,8 +180,10 @@ enum RouterCatalog {
                 ? ["minimal", "low", "medium"].first(where: efforts.contains).map { "{\"effort\":\"\($0)\"}" } : #"{"enabled":false}"#
             // About seven steps a request, 3,000 tokens in and 70 out each.
             let cents = 10 * 7 * (3000 * cost("prompt") + 70 * cost("completion")) * 100
+            let free = id.hasSuffix(":free") || (cost("prompt") == 0 && cost("completion") == 0)
             return RouterModel(id: id, name: parts.last ?? id, maker: parts.count > 1 ? parts[0] : id.split(separator: "/").first.map { $0.capitalized } ?? "",
-                               pixels: RouterModel.counted(id), chains: id.hasPrefix("openai/") ? true : nil, reasoning: calm, cents: cents > 0 ? cents : nil)
+                               pixels: RouterModel.counted(id), chains: id.hasPrefix("openai/") ? true : nil, reasoning: calm,
+                               free: free ? true : nil, cents: cents > 0 ? cents : nil)
         }
     }
     /// A model by its full name on OpenRouter. The part after a colon, such as
