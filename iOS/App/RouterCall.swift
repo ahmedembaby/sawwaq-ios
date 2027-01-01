@@ -479,6 +479,8 @@ import Foundation
         let began = now
         /// Steps actually carried out, and whether waiting has been said out loud.
         var done = 0, toldWaiting = false
+        /// Every provider that refused this request, in the order they were asked.
+        var tried = [String]()
         var opened = ""
         if let ahead, await ahead.done.value { opened = "\n(You already opened \(ahead.app) while they were talking.)" }
         let request: [String: Any] = ["role": "user", "content": "The owner says: " + words + opened]
@@ -673,14 +675,17 @@ import Foundation
                     }
                 }
                 let refusal = error as? Refusal
-                onTrouble?("hands \(refusal?.status ?? (error as NSError).code)")
+                // The report has to say who answered and with what, or a chain of
+                // failures reads as one provider repeating itself.
+                onTrouble?("hands \(provider.rawValue) \(refusal?.status ?? (error as NSError).code) \(hands.id)")
                 // An error with no answer behind it is a connection problem, not a bad step.
                 if refusal == nil { drops += 1 } else { drops = 0 }
                 counters[refusal.map { "http-\($0.status)" } ?? "no-answer", default: 0] += 1
+                tried.append("\(provider.title) \(refusal?.status ?? (error as NSError).code)")
                 // Worth asking again. A refused key, used-up credit, a model that isn't
                 // there, a full free tier, or no connection at all isn't.
                 // Only a call that goes out to a provider can move to another one.
-                let hopeless = here == nil && (refusal.map { [401, 402, 403, 404, 429].contains($0.status) } ?? (drops >= 3))
+                let hopeless = here == nil && (refusal.map { [401, 402, 403, 404, 429].contains($0.status) || ($0.status >= 500 && strikes >= 2) } ?? (drops >= 3))
                 if hopeless || (here == nil && strikes > 8) {
                     // The next provider in his order gets the same request before the call gives up.
                     if let next = nextProvider(after: provider) {
@@ -693,7 +698,10 @@ import Foundation
                     }
                     mayRejoin = false
                     let code = error as NSError
-                    onError?(refusal?.fault ?? FlightFault.service("\(provider.title) didn’t answer. Check your connection, then ask again.", by: provider.title).traced("\(code.domain) \(code.code)"))
+                    let fault = refusal?.fault ?? FlightFault.service("\(provider.title) didn’t answer. Check your connection, then ask again.", by: provider.title).traced("\(code.domain) \(code.code)")
+                    // The report says every provider that was asked, so one name on the
+                    // screen doesn't hide the three that were tried before it.
+                    onError?(fault.traced(tried.joined(separator: " → ")))
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(300))
