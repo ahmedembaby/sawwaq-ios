@@ -328,3 +328,57 @@
 "Token saved" = "التوكن متخزن";
 "Token saved, and it is first" = "التوكن اتخزن، والمزوّد ده بقى الأول";
 "%@ can’t see your screen with this model, so it can’t do the task. Pick another model under Your AI." = "%@ مش شايف شاشتك بالموديل ده، فمش هيقدر يعمل المهمة. اختار موديل تاني من «الموديل بتاعك».";
+
+/* What went wrong, in words he can act on. The code and the provider's own
+   words stay in Details. */
+"Add your %@ key in Settings, Your AI." = "ضيف مفتاح %@ من الإعدادات ← الموديل بتاعك.";
+"%@ didn’t answer. Check your connection, then ask again." = "%@ مردّش. اتأكد من النت وجرب تاني.";
+"%@ answered with nothing. Its free allowance may be busy. Try again in a minute." = "%@ رد من غير أي كلام. يمكن الحد المجاني مشغول. جرب تاني بعد دقيقة.";
+"%@ couldn’t read the screen. Pick another model under Your AI." = "%@ مقدرش يقرا الشاشة. اختار موديل تاني من «الموديل بتاعك».";
+"%@ turned down its settings. Look under Your AI, Advanced." = "%@ رفض الإعدادات. بص في «متقدم» تحت «الموديل بتاعك».";
+"%@ didn’t accept the saved key. Add it again in Settings, Your AI." = "%@ مش قابض المفتاح المتخزن. ضيفه تاني من الإعدادات ← الموديل بتاعك.";
+"%@ has no model called %@. Pick another under Your AI." = "%@ مفيهوش موديل اسمه %@. اختار غيره من «الموديل بتاعك».";
+"that one" = "ده";
+"Your %@ credit has run out." = "رصيدك في %@ خلص.";
+"This %@ key isn’t allowed to use the model." = "المفتاح ده مش مسموح له يستخدم الموديل على %@.";
+"%@ looked at the screen and sent nothing back. Pick another model to read it." = "%@ بص على الشاشة ورد من غير أي كلام. اختار موديل تاني يقراها.";
+"daily allowance" = "الحد اليومي";
+"limit for now" = "حد دلوقتي";
+" It comes back in %@." = " هيرجع بعد %@.";
+"%@ has used up its %@." = "%@ خلّص %@.";
+"%@ couldn’t do that step." = "%@ مقدرش يعمل الخطوة دي.";
+"about %@ hours" = "حوالي %@ ساعة";
+"about %@ minutes" = "حوالي %@ دقيقة";
+"%@ seconds" = "%@ ثانية";
+
+/* One provider, chosen by him, and the models that belong to it. */
+"Chosen" = "المختار";
+"Token saved, and it is chosen" = "التوكن اتخزن، والمزوّد ده هو المختار";
+"It is chosen now, and needs no key" = "بقى هو المختار، ومش محتاج مفتاح";
+"It is chosen now" = "بقى هو المختار";
+"Key saved, and this provider is chosen" = "المفتاح اتخزن، والمزوّد ده بقى المختار";
+"Each provider has its own key, kept encrypted on this iPhone and never shown again. The one you choose is the only one asked. If it is at its limit or down, the call stops and tells you why." = "كل مزوّد بمفتاحه، والمفتاح بيتخزن مشفر على الآيفون ومش بيظهر تاني. اللي تختاره هو اللي بيتكلم بس، ولو وصل للحد بتاعه أو وقع، المكالمة بتقف وتقولك السبب.";
+"The provider you choose is the only one asked. Its own free models are listed under Sees and taps." = "المزوّد اللي تختاره هو اللي بيتكلم بس. وموديلاته المجانية بتظهر جوه «بيشوف ويدوس».";
+"Sees and taps" = "بيشوف ويدوس";
+"One model or two" = "موديل واحد ولا اتنين";
+"One model" = "موديل واحد";
+"Looks at the screen and chooses the step. One request a step." = "بيشوف الشاشة ويختار الخطوة. طلب واحد لكل خطوة.";
+"Two models" = "موديلين";
+"One reads the screen, the other chooses the step. Two requests a step." = "واحد يقرا الشاشة والتاني يختار الخطوة. طلبين لكل خطوة.";
+"Two models cost two requests a step, so a free allowance covers about half as many steps." = "الموديلين بيكلفوك طلبين في كل خطوة، فالحد المجاني بيغطي حوالي نص عدد الخطوات.";
+"Reads the screen" = "يقرا الشاشة";
+"It describes the screen. It never chooses a step." = "بيوصف الشاشة. وعمره ما يختار خطوة.";
+"Chooses the step" = "يختار الخطوة";
+"It gets the description, not the picture." = "بيوصله الوصف، مش الصورة.";
+"Loading…" = "بيحمّل…";
+"Nothing here fits." = "مفيش حاجة هنا مناسبة.";
+"Verified by us %@" = "مجربينه بنفسنا %@";
+"Not checked yet" = "لسه مجربناهوش";
+"Does both" = "بيعمل الاتنين";
+"Reads the screen only" = "بيقرا الشاشة بس";
+"Chooses the step only" = "بيختار الخطوة بس";
+"Free" = "مجاني";
+"Paid" = "بفلوس";
+"This provider lists no free model right now." = "المزوّد ده مش عارض أي موديل مجاني دلوقتي.";
+"Couldn’t reach the provider. Check your connection." = "مقدرتش أوصل للمزوّد. اتأكد من النت.";
+"%@ answered %@." = "%@ رد بكود %@.";

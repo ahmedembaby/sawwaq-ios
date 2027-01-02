@@ -92,12 +92,14 @@ import Foundation
     func connect(account: GlideAccount, capture: PhoneCapture, earlier: String?) async throws {
         if here == nil {
             chain = ProviderChain.stored
-            guard let first = chain.ready.first else {
-                throw GlideError.account("Add a provider key in Settings, Your AI.")
+            // One provider, the one he chose. Nothing else is asked behind his back.
+            let chosen = chain.chosen
+            provider = chosen
+            key = ProviderKeys.read(chosen) ?? ""
+            guard !chosen.needsKey || !key.isEmpty else {
+                throw GlideError.account(String(format: ar("Add your %@ key in Settings, Your AI."), chosen.title))
             }
-            provider = first
-            key = ProviderKeys.read(first) ?? ""
-            fit(first)
+            fit(chosen)
         }
         self.capture = capture
         history.removeAll { $0["role"] as? String == "system" }
@@ -593,21 +595,12 @@ import Foundation
                 guard active, !Task.isCancelled else { return }
             }
             // A model that cannot be shown a picture cannot drive the phone, and the
-            // picture would only come back as a refusal. Say so before the request,
-            // and let the next provider he has not tried take the same task.
-            if here == nil, !provider.sees(chain.model(provider)) {
+            // picture would only come back as a refusal. Without a second model to
+            // read the screen, this ends here and says which model and where to change it.
+            if here == nil, chain.looker == nil, !provider.sees(chain.model(provider)) {
                 let blind = chain.model(provider)
                 counters["blind-model", default: 0] += 1
                 note("\(provider.title) \(blind) cannot see a picture")
-                askedProviders.append(provider)
-                if let next = untried(askedProviders) {
-                    provider = next
-                    key = ProviderKeys.read(next) ?? ""
-                    fit(next)
-                    note("provider switched to \(next.rawValue)")
-                    strikes = 0; drops = 0
-                    continue
-                }
                 finished = true
                 mayRejoin = false
                 tell(String(format: ar("%@ can’t see your screen with this model, so it can’t do the task. Pick another model under Your AI."), provider.title))
@@ -631,6 +624,22 @@ import Foundation
                 continue
             }
             blind = 0
+            // A model that cannot see gets the screen described to it, by the one
+            // he picked to read it. One more request a step, and only when they differ.
+            var shown = picture
+            if here == nil, let looker = chain.looker, looker != chain.model(provider) {
+                do {
+                    shown = try await looked(picture, by: looker)
+                } catch {
+                    guard active, !Task.isCancelled else { return }
+                    finished = true
+                    mayRejoin = false
+                    let refusal = error as? Refusal
+                    let fault = refusal?.fault ?? FlightFault.service(String(format: ar("%@ couldn’t read the screen. Pick another model under Your AI."), provider.title), by: provider.title)
+                    onError?(fault)
+                    return
+                }
+            }
             if restarts == 0 { stage.step += 1 }
             think()
             let asked = now
@@ -655,7 +664,7 @@ import Foundation
                 return true
             }
             do {
-                for try await piece in try (here != nil ? askHere(watch: restarts == 0) : ask(history + (kept ? [] : [request]) + [picture], watch: restarts == 0)) {
+                for try await piece in try (here != nil ? askHere(watch: restarts == 0) : ask(history + (kept ? [] : [request]) + [shown], watch: restarts == 0)) {
                     if let words = piece.text { text += words }
                     for call in piece.calls {
                         while steps.count <= call.index { steps.append(Step()) }
@@ -722,18 +731,11 @@ import Foundation
                 // cannot be reached is the dearest way to learn nothing.
                 if refusal == nil, drops >= 3 { chain.cool(provider, for: 60); ProviderChain.stored = chain }
                 if hopeless || (here == nil && strikes > 8) {
-                    // The next provider he has not tried yet gets the same request.
-                    if let next = untried(askedProviders) {
-                        provider = next
-                        key = ProviderKeys.read(next) ?? ""
-                        fit(next)
-                        note("provider switched to \(next.rawValue)")
-                        strikes = 0; drops = 0
-                        continue
-                    }
+                    // No second provider: it ends here, with its own reason, and
+                    // the picker is where he changes it.
                     mayRejoin = false
                     let code = error as NSError
-                    let fault = refusal?.fault ?? FlightFault.service("\(provider.title) didn’t answer. Check your connection, then ask again.", by: provider.title).traced("\(code.domain) \(code.code)")
+                    let fault = refusal?.fault ?? FlightFault.service(String(format: ar("%@ didn’t answer. Check your connection, then ask again."), provider.title), by: provider.title).traced("\(code.domain) \(code.code)")
                     // The report says every provider that was asked, so one name on the
                     // screen doesn't hide the three that were tried before it.
                     onError?(fault.traced(tried.joined(separator: " → ")))
@@ -759,18 +761,10 @@ import Foundation
                 empty += 1
                 counters["empty-answer", default: 0] += 1
                 note("\(provider.title) sent nothing back")
-                if empty >= 2, let next = untried(askedProviders) {
-                    provider = next
-                    key = ProviderKeys.read(next) ?? ""
-                    fit(next)
-                    note("provider switched to \(next.rawValue)")
-                    strikes = 0; empty = 0
-                    continue
-                }
                 if empty >= 2 {
                     finished = true
                     mayRejoin = false
-                    tell("\(provider.title) sent nothing back. Its free tier may be busy. Try again in a minute.")
+                    tell(String(format: ar("%@ answered with nothing. Its free allowance may be busy. Try again in a minute."), provider.title))
                     trail.end("", now: now)
                     onStep?(.failed)
                     return
@@ -1119,6 +1113,34 @@ import Foundation
         ] as [[String: Any]]]
     }
 
+    /// The screen, described by the model he picked to read it, for a model that
+    /// cannot see it. This is the second request a step in a pair.
+    private func looked(_ picture: [String: Any], by id: String) async throws -> [String: Any] {
+        var request = URLRequest(url: provider.endpoint, timeoutInterval: 30)
+        request.httpMethod = "POST"
+        if !key.isEmpty { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let words = "You look at a phone screen for a model that cannot see it. Say what is on it: the app, the title, and every button, field and label with where it sits. Say if it looks like it is loading. No advice, no steps."
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "model": id, "stream": false, "temperature": 0, "max_tokens": 500,
+            "messages": [["role": "system", "content": words], picture],
+        ])
+        let sent = now
+        let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            throw Refusal(status: status, provider: provider, model: id, note: String(decoding: data.prefix(300), as: UTF8.self))
+        }
+        let object = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        let said = ((object["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String ?? ""
+        guard !said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw Refusal(status: 204, provider: provider, model: id, note: "an empty description")
+        }
+        counters["looked", default: 0] += 1
+        note(String(format: "screen described by %@ in %.2fs", id, now - sent))
+        return ["role": "user", "content": "The screen, described by the model that reads it:\n" + said]
+    }
+
     // MARK: Model
 
     private struct Piece { struct Call { let index: Int; let id: String?; let name: String?; let arguments: String? }; var text: String?; var calls = [Call]() }
@@ -1363,23 +1385,24 @@ import Foundation
         var daily = false
         var fault: FlightFault {
             switch status {
-            case 400: return .service("The model turned down its settings. Look under Your AI, Advanced.", by: provider.title).traced("HTTP 400 \(model)")
-            case 401: return .account("\(provider.title) didn’t accept the saved key. Add it again in Settings, Your AI.", at: provider.title)
-            case 404: return .service("\(provider.title) has no model called \(model.isEmpty ? "that one" : model). Pick another under Your AI.", by: provider.title)
-            case 402: return .service("Your \(provider.title) credit has run out.", by: provider.title)
-            case 403: return .service("This \(provider.title) key isn’t allowed to use the model.", by: provider.title)
+            case 400: return .service(String(format: ar("%@ turned down its settings. Look under Your AI, Advanced."), provider.title), by: provider.title).traced("HTTP 400 \(model)")
+            case 401: return .account(String(format: ar("%@ didn’t accept the saved key. Add it again in Settings, Your AI."), provider.title), at: provider.title)
+            case 404: return .service(String(format: ar("%@ has no model called %@. Pick another under Your AI."), provider.title, model.isEmpty ? ar("that one") : model), by: provider.title)
+            case 402: return .service(String(format: ar("Your %@ credit has run out."), provider.title), by: provider.title)
+            case 403: return .service(String(format: ar("This %@ key isn’t allowed to use the model."), provider.title), by: provider.title)
+            case 204: return .service(String(format: ar("%@ looked at the screen and sent nothing back. Pick another model to read it."), provider.title), by: provider.title).traced("HTTP 204 \(model)")
             case 429:
-                let kind = daily ? "daily allowance" : "limit for now"
-                let when = wait.map { " It comes back in \(Self.waited($0))." } ?? ""
-                return .service("\(provider.title) has used up its \(kind).\(when)", by: provider.title).traced(note.isEmpty ? "HTTP 429" : note)
-            default: return FlightFault.service("\(provider.title) couldn’t do that step.", by: provider.title).traced("HTTP \(status)")
+                let kind = daily ? ar("daily allowance") : ar("limit for now")
+                let when = wait.map { String(format: ar(" It comes back in %@."), Self.waited($0)) } ?? ""
+                return .service(String(format: ar("%@ has used up its %@.") + when, provider.title, kind), by: provider.title).traced(note.isEmpty ? "HTTP 429" : note)
+            default: return FlightFault.service(String(format: ar("%@ couldn’t do that step."), provider.title), by: provider.title).traced("HTTP \(status)")
             }
         }
         /// Seconds as a person would say them.
         static func waited(_ seconds: Double) -> String {
-            if seconds >= 5400 { return "about \(Int((seconds / 3600).rounded())) hours" }
-            if seconds >= 90 { return "about \(Int((seconds / 60).rounded())) minutes" }
-            return "\(max(1, Int(seconds.rounded()))) seconds"
+            if seconds >= 5400 { return String(format: ar("about %@ hours"), "\(Int((seconds / 3600).rounded()))") }
+            if seconds >= 90 { return String(format: ar("about %@ minutes"), "\(Int((seconds / 60).rounded()))") }
+            return String(format: ar("%@ seconds"), "\(max(1, Int(seconds.rounded())))")
         }
         /// What the body and headers say: the reason, whether it is a day's
         /// allowance, and how long the provider asked for.
@@ -1428,18 +1451,6 @@ import Foundation
         // His own pick keeps its settings; anything else is the provider's own model.
         guard !id.isEmpty, id != setup.hands.id else { hands = setup.fitted; return }
         hands = RouterModel(id: id, name: id, maker: provider.title, pixels: RouterModel.counted(id), chains: id.hasPrefix("openai/") ? true : nil)
-    }
-    /// The first provider that can answer and has not been asked already. Working
-    /// from what was asked, not from a position in the list, means a provider that
-    /// just moved because it asked to wait cannot be picked twice.
-    private func untried(_ asked: [Provider]) -> Provider? {
-        chain.ready.first { !asked.contains($0) }
-    }
-    /// The next provider he picked that can answer, after this one.
-    private func nextProvider(after current: Provider) -> Provider? {
-        let ready = chain.ready
-        guard let at = ready.firstIndex(of: current), at + 1 < ready.count else { return nil }
-        return ready[at + 1]
     }
     /// Opens the connection before the first request needs it.
     private func warm() {

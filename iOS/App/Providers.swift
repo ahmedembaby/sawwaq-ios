@@ -159,15 +159,13 @@ struct ProviderChain: Codable, Equatable, Sendable {
         return chosen.isEmpty ? provider.defaultModel : chosen
     }
 
-    /// Ready to answer, in his order: a key where one is needed, and a model.
+    /// The one provider he chose. There is no second: a call this one cannot
+    /// finish ends, and says why.
+    var chosen: Provider { order.first ?? .groq }
+
+    /// Ready to answer: a key where one is needed, and a model.
     var ready: [Provider] {
-        let live = order.filter { ProviderKeys.saved($0) && !model($0).isEmpty }
-        // One that answered before goes first, then one that has not asked to wait.
-        let now = Date().timeIntervalSince1970
-        func score(_ provider: Provider) -> Int {
-            (provider == lastGood ? 0 : 2) + ((cooling?[provider.rawValue] ?? 0) > now ? 1 : 0)
-        }
-        return live.enumerated().sorted { score($0.element) == score($1.element) ? $0.offset < $1.offset : score($0.element) < score($1.element) }.map { $0.element }
+        [chosen].filter { ProviderKeys.saved($0) && !model($0).isEmpty }
     }
 
     /// Remembers that this provider asked to be left alone for a while.
@@ -186,6 +184,18 @@ struct ProviderChain: Codable, Equatable, Sendable {
     }
 
     var first: Provider? { ready.first }
+
+    /// The model he picked to read the screen for the one that cannot see it.
+    /// Empty or missing means one model does both, which is the cheaper case.
+    var eyes: [String: String]?
+    var looker: String? {
+        get { eyes?[chosen.rawValue].flatMap { $0.isEmpty ? nil : $0 } }
+        set {
+            var eyes = self.eyes ?? [:]
+            eyes[chosen.rawValue] = (newValue?.isEmpty == false) ? newValue : nil
+            self.eyes = eyes
+        }
+    }
 
     /// Moves a provider to the front, keeping the rest of his order.
     mutating func prefer(_ provider: Provider) {

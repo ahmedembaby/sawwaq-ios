@@ -16,10 +16,10 @@ struct YourAIPage: View {
                 }
                 Pick(title: "Your provider", note: "Kilo, OpenRouter, Groq or Gemini, with your own key", chosen: brain == .mix) { use(.mix) }.accessibilityIdentifier("ai.mix")
             }
-            FlightSection(footer: "The first provider in the list starts. The rest answer when it cannot.") {
+            FlightSection(footer: "The provider you choose is the only one asked. Its own free models are listed under Sees and taps.") {
                 NavigationLink { ProvidersPage() } label: {
                     FlightRow(title: "Providers", note: "Kilo, OpenRouter, Groq and Gemini, with your own keys", icon: "key") {
-                        RowArrow(value: "\(ProviderChain.stored.first?.title ?? "")")
+                        RowArrow(value: "\(ProviderChain.stored.chosen.title)")
                     }
                 }
                 .buttonStyle(RowButton()).accessibilityIdentifier("ai.providers")
@@ -37,9 +37,11 @@ private struct MixSections: View {
     @State private var last = RouterTally.last
 
     var body: some View {
-        FlightSection(footer: footer) { Tradeoff(setup: $setup).padding(18) }
+        if ProviderChain.stored.chosen == .openrouter {
+            FlightSection(footer: footer) { Tradeoff(setup: $setup).padding(18) }
+        }
         FlightSection {
-            NavigationLink { HandsPage(hands: $setup.hands) } label: {
+            NavigationLink { HandsPage(setup: $setup) } label: {
                 FlightRow(title: "Sees and taps", icon: "hand.tap") { RowArrow(value: "\(setup.hands.name)") }
             }
             .buttonStyle(RowButton()).accessibilityIdentifier("ai.hands")
@@ -155,67 +157,102 @@ private struct EarsPage: View {
 }
 
 private struct HandsPage: View {
-    @Binding var hands: RouterModel
-    @State private var others = [RouterModel]()
-    @State private var failed = false
-    @State private var query = ""
-    private var found: [RouterModel] {
-        let words = query.trimmingCharacters(in: .whitespaces)
-        let known = Set(RouterModel.tested.map(\.id))
-        return others.filter { !known.contains($0.id) && $0.free != true && (words.isEmpty || $0.name.localizedStandardContains(words) || $0.maker.localizedStandardContains(words)) }
-    }
-    /// No charge, and both things a step needs: a picture in, steps out.
-    private var free: [RouterModel] {
-        let words = query.trimmingCharacters(in: .whitespaces)
-        return others.filter { $0.free == true && (words.isEmpty || $0.name.localizedStandardContains(words) || $0.maker.localizedStandardContains(words)) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
+    @Binding var setup: RouterSetup
+    @State private var chain = ProviderChain.stored
+    @State private var list = [CatalogModel]()
+    @State private var loading = false
+    @State private var why: String?
+    @State private var two = false
+
+    private var provider: Provider { chain.chosen }
+    /// Models that can be shown the screen, as far as anyone knows.
+    private var seeing: [CatalogModel] { list.filter { $0.sees != false } }
+    /// Models that can choose a step. With one model doing both, it has to see too.
+    private var choosing: [CatalogModel] { list.filter { $0.tools != false && (two || $0.sees != false) } }
+
     var body: some View {
         ChoicePage(title: "Sees and taps") {
-            if query.isEmpty {
-                FlightSection(title: "Tested on an iPhone screen", footer: "Time a step, tests passed, cost a request.", inset: 18) {
-                    ForEach(RouterModel.tested) { model in row(model) }
+            FlightSection(title: "One model or two", footer: "Two models cost two requests a step, so a free allowance covers about half as many steps.", inset: 18) {
+                Pick(title: "One model", note: "Looks at the screen and chooses the step. One request a step.", chosen: !two) {
+                    two = false
+                    var chain = ProviderChain.stored
+                    chain.looker = nil
+                    ProviderChain.stored = chain
+                    self.chain = chain
+                }
+                Pick(title: "Two models", note: "One reads the screen, the other chooses the step. Two requests a step.", chosen: two) { two = true }
+            }
+            if two {
+                FlightSection(title: "Reads the screen", footer: "It describes the screen. It never chooses a step.", inset: 18) {
+                    rows(seeing, looking: true)
                 }
             }
-            if !RouterModel.tested.contains(where: { $0.id == hands.id }), query.isEmpty {
-                FlightSection(title: "Your pick", inset: 18) { row(hands) }
-            }
-            FlightSection(title: "Free on OpenRouter", footer: "No charge, but slower, and capped per minute and per day. Each step still sends a picture of your screen.", inset: 18) {
-                if free.isEmpty {
-                    Text(others.isEmpty ? (failed ? "Couldn’t load the list. Check your connection." : "Loading…") : "No free model matches.")
-                        .font(.subheadline).foregroundStyle(FlightPalette.detail).padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    ForEach(free.prefix(12)) { model in row(model) }
-                }
-            }
-            FlightSection(title: "Everything else on OpenRouter", footer: "Not tested by us. Some will miss.", inset: 18) {
-                if found.isEmpty {
-                    Text(failed ? "Couldn’t load the list. Check your connection." : others.isEmpty ? "Loading…" : "No match.")
-                        .font(.subheadline).foregroundStyle(FlightPalette.detail).padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    ForEach(found.prefix(query.isEmpty ? 12 : 40)) { model in row(model) }
-                }
+            FlightSection(title: "Chooses the step", footer: two ? "It gets the description, not the picture." : nil, inset: 18) {
+                rows(choosing, looking: false)
             }
         }
-        .searchable(text: $query, prompt: "Search models")
-        .task {
-            guard others.isEmpty else { return }
-            do { others = try await RouterCatalog.models(); failed = others.isEmpty } catch { failed = true }
+        .task { await load() }
+    }
+
+    @ViewBuilder private func rows(_ models: [CatalogModel], looking: Bool) -> some View {
+        if let why, models.isEmpty {
+            Text(why).font(.subheadline).foregroundStyle(FlightPalette.detail).padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        } else if models.isEmpty {
+            Text(loading ? "Loading…" : "Nothing here fits.").font(.subheadline).foregroundStyle(FlightPalette.detail).padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ForEach(models) { model in row(model, looking: looking) }
         }
     }
-    private func row(_ model: RouterModel) -> some View {
-        Pick(title: "\(model.name)", note: "\(facts(model))", chosen: model.id == hands.id) {
-            hands = model
-            // The call asks OpenRouter for whatever is chosen here, so the two agree.
+
+    private func row(_ model: CatalogModel, looking: Bool) -> some View {
+        let chosen = looking ? chain.looker == model.id : model.id == setup.hands.id
+        return Pick(title: "\(model.name)", note: "\(facts(model))", chosen: chosen) {
             var chain = ProviderChain.stored
-            chain.models[Provider.openrouter.rawValue] = model.id
+            if looking {
+                chain.looker = model.id
+            } else {
+                setup.hands = RouterModel.named(model.id)
+                chain.models[provider.rawValue] = model.id
+                if !two { chain.looker = nil }
+            }
             ProviderChain.stored = chain
+            self.chain = chain
         }
     }
-    private func facts(_ model: RouterModel) -> String {
-        [model.free == true ? "Free, slower" : nil, model.maker, model.pace.map(ModelPrice.seconds), model.passed.map { "\($0) of \(RouterModel.trials)" },
-         model.each.map { (model.pace == nil && $0 >= 1 ? "about " : "") + ModelPrice.words($0) }]
-            .compactMap { $0 }.joined(separator: " · ")
+
+    /// What we can honestly say about a model, in the row itself.
+    private func facts(_ model: CatalogModel) -> String {
+        var parts = [String]()
+        if let day = model.checked { parts.append(String(format: ar("Verified by us %@"), day)) }
+        else if model.sees == nil || model.tools == nil { parts.append(ar("Not checked yet")) }
+        if model.fits { parts.append(ar("Does both")) }
+        if model.looksOnly { parts.append(ar("Reads the screen only")) }
+        if model.decidesOnly { parts.append(ar("Chooses the step only")) }
+        parts.append(model.free ? ar("Free") : ar("Paid"))
+        return parts.joined(separator: " · ")
+    }
+
+    private func load() async {
+        guard list.isEmpty, !loading else { return }
+        loading = true
+        do {
+            let found = try await ProviderCatalog.list(provider, key: ProviderKeys.read(provider) ?? "")
+            list = found
+            why = found.isEmpty ? ar("This provider lists no free model right now.") : nil
+        } catch {
+            why = message(error)
+        }
+        loading = false
+    }
+
+    /// Why the list is not here, in words he can act on.
+    private func message(_ error: Error) -> String {
+        guard let trouble = error as? ProviderCatalog.Trouble else { return ar("Couldn’t reach the provider. Check your connection.") }
+        switch trouble.status {
+        case 401: return String(format: ar("%@ didn’t accept the saved key. Add it again in Settings, Your AI."), provider.title)
+        case 429: return String(format: ar("%@ has used up its %@."), provider.title, ar("daily allowance"))
+        default: return String(format: ar("%@ answered %@."), provider.title, "\(trouble.status)")
+        }
     }
 }
 

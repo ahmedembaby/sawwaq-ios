@@ -1,16 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// Where he picks what runs the steps, and puts his own keys in. The first
-/// provider in the list is the one that starts; the rest answer when it can't.
+/// Where he picks the provider that runs the steps, and puts his own keys in.
+/// One provider, the one he chooses. A call it cannot finish ends with its
+/// reason on screen, rather than moving to another provider behind his back.
 struct ProvidersPage: View {
     @State private var chain = ProviderChain.stored
     @State private var said: [String: String] = [:]
 
     var body: some View {
         ChoicePage(title: "Providers") {
-            FlightSection(footer: "Each provider has its own key, kept encrypted on this iPhone and never shown again. The first in the list starts; the rest answer when it cannot.") {
-                ForEach(chain.order) { provider in
+            FlightSection(footer: "Each provider has its own key, kept encrypted on this iPhone and never shown again. The one you choose is the only one asked. If it is at its limit or down, the call stops and tells you why.") {
+                ForEach(Provider.allCases) { provider in
                     row(provider)
                 }
             }
@@ -26,7 +27,7 @@ struct ProvidersPage: View {
         Button { pick(provider) } label: {
             // The status is a plain String, so it has to reach the Arabic table by hand.
             FlightRow(title: "\(provider.title)", note: LocalizedStringKey(ar(state)), icon: "key") {
-                RowArrow(value: chain.first == provider ? "First" : nil)
+                RowArrow(value: chain.chosen == provider ? "Chosen" : nil)
             }
         }
         .buttonStyle(RowButton())
@@ -47,21 +48,21 @@ struct ProvidersPage: View {
             if pasted.count >= 20, pasted.count < 400, !pasted.contains(where: \.isWhitespace) {
                 do {
                     try ProviderKeys.write(provider, pasted)
-                    chain.prefer(provider)
-                    said[provider.rawValue] = "Token saved, and it is first"
+                    choose(provider)
+                    said[provider.rawValue] = "Token saved, and it is chosen"
                 } catch {
                     said[provider.rawValue] = error.localizedDescription
                 }
             } else {
-                chain.prefer(provider)
-                said[provider.rawValue] = ProviderKeys.read(provider) == nil ? "It is first now, and needs no key" : "It is first now"
+                choose(provider)
+                said[provider.rawValue] = ProviderKeys.read(provider) == nil ? "It is chosen now, and needs no key" : "It is chosen now"
             }
             return
         }
         if let saved = ProviderKeys.read(provider), ProviderKeys.saved(provider), said[provider.rawValue] == nil {
-            // Already has a key: this tap is about the order, not the key.
-            chain.prefer(provider)
-            said[provider.rawValue] = "It is first now"
+            // Already has a key: this tap is about which provider runs the steps.
+            choose(provider)
+            said[provider.rawValue] = "It is chosen now"
             return
         }
         guard let key = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
@@ -70,10 +71,27 @@ struct ProvidersPage: View {
         }
         do {
             try ProviderKeys.write(provider, key)
-            chain.prefer(provider)
-            said[provider.rawValue] = "Key saved, and this provider is first"
+            choose(provider)
+            said[provider.rawValue] = "Key saved, and this provider is chosen"
         } catch {
             said[provider.rawValue] = error.localizedDescription
         }
+    }
+
+    /// One provider, and the models that belong to it. A model from another
+    /// provider means nothing here, so moving provider starts from its own.
+    private func choose(_ provider: Provider) {
+        var chain = ProviderChain.stored
+        let moved = chain.chosen != provider
+        chain.prefer(provider)
+        if moved {
+            chain.models[provider.rawValue] = nil
+            chain.looker = nil
+            var setup = RouterSetup.saved
+            setup.hands = RouterModel.named(provider.defaultModel)
+            RouterSetup.saved = setup
+        }
+        ProviderChain.stored = chain
+        self.chain = chain
     }
 }
