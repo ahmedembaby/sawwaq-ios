@@ -136,6 +136,9 @@ struct ProviderChain: Codable, Equatable, Sendable {
     var lastGood: Provider?
     /// Providers that answered 429 or 503, and the second they can be asked again.
     var cooling: [String: Double]?
+    /// Which arrangement this is. Nil means the one written before he asked for
+    /// the order below, and it is set once.
+    var version: Int?
 
     func model(_ provider: Provider) -> String {
         let chosen = models[provider.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -185,9 +188,14 @@ extension ProviderChain {
     static var stored: ProviderChain {
         get {
             guard let data = UserDefaults.standard.data(forKey: where_),
-                  let chain = try? JSONDecoder().decode(ProviderChain.self, from: data) else { return ProviderChain() }
-            // His order is his. A list he built by tapping is never rearranged here,
-            // and a provider that is down is set aside by its cooldown instead.
+                  var chain = try? JSONDecoder().decode(ProviderChain.self, from: data) else { return ProviderChain() }
+            if chain.version == nil {
+                // He asked for the order that carries furthest on free allowances.
+                // This is that request, applied once; from here on his taps stand.
+                chain.order = ProviderChain().order
+                chain.version = 1
+                if let data = try? JSONEncoder().encode(chain) { UserDefaults.standard.set(data, forKey: where_) }
+            }
             return chain
         }
         set {
