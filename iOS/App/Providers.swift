@@ -127,14 +127,17 @@ enum ProviderTrouble: LocalizedError {
 /// The order he wants them tried in, and the model he picked for each. The
 /// first one that answers does the step; the rest are the fallback.
 struct ProviderChain: Codable, Equatable, Sendable {
-    /// Free first, and the one that needs no key last: needing no key is not
-    /// evidence that a provider answers.
-    var order: [Provider] = [.gemini, .groq, .openrouter, .kilo]
+    /// In the order their free allowances last longest: Groq's hundred a day,
+    /// then OpenRouter's fifty, then Gemini's twenty. Kilo last, because needing
+    /// no key is not evidence that a provider answers.
+    var order: [Provider] = [.groq, .openrouter, .gemini, .kilo]
     var models: [String: String] = [:]
     /// The provider that last chose a step here. A call starts with it.
     var lastGood: Provider?
     /// Providers that answered 429 or 503, and the second they can be asked again.
     var cooling: [String: Double]?
+    /// Which arrangement this is. Nil means one written before Kilo was moved last.
+    var version: Int?
 
     func model(_ provider: Provider) -> String {
         let chosen = models[provider.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -184,7 +187,16 @@ extension ProviderChain {
     static var stored: ProviderChain {
         get {
             guard let data = UserDefaults.standard.data(forKey: where_),
-                  let chain = try? JSONDecoder().decode(ProviderChain.self, from: data) else { return ProviderChain() }
+                  var chain = try? JSONDecoder().decode(ProviderChain.self, from: data) else { return ProviderChain() }
+            if chain.version == nil {
+                // Kilo answers without a key, so it used to sit near the front and be
+                // the first thing to fail. Once, it moves to the end. The rest keep
+                // the order he chose, and tapping any provider still puts it first.
+                chain.order.removeAll { $0 == .kilo }
+                chain.order.append(.kilo)
+                chain.version = 1
+                if let data = try? JSONEncoder().encode(chain) { UserDefaults.standard.set(data, forKey: where_) }
+            }
             return chain
         }
         set {
