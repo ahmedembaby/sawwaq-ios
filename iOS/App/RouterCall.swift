@@ -592,6 +592,29 @@ import Foundation
                 try? await Task.sleep(for: .milliseconds(300))
                 guard active, !Task.isCancelled else { return }
             }
+            // A model that cannot be shown a picture cannot drive the phone, and the
+            // picture would only come back as a refusal. Say so before the request,
+            // and let the next provider he has not tried take the same task.
+            if here == nil, !provider.sees(chain.model(provider)) {
+                let blind = chain.model(provider)
+                counters["blind-model", default: 0] += 1
+                note("\(provider.title) \(blind) cannot see a picture")
+                askedProviders.append(provider)
+                if let next = untried(askedProviders) {
+                    provider = next
+                    key = ProviderKeys.read(next) ?? ""
+                    fit(next)
+                    note("provider switched to \(next.rawValue)")
+                    strikes = 0; drops = 0
+                    continue
+                }
+                finished = true
+                mayRejoin = false
+                tell(String(format: ar("%@ can’t see your screen with this model, so it can’t do the task. Pick another model under Your AI."), provider.title))
+                trail.end("", now: now)
+                onStep?(.failed)
+                return
+            }
             guard let picture = await picture(after: actedAt) else {
                 // Nothing to look at means nothing can be done, whatever the model says.
                 blind += 1

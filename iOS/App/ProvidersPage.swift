@@ -24,7 +24,8 @@ struct ProvidersPage: View {
     @ViewBuilder private func row(_ provider: Provider) -> some View {
         let state = said[provider.rawValue] ?? standing(provider)
         Button { pick(provider) } label: {
-            FlightRow(title: "\(provider.title)", note: "\(state)", icon: "key") {
+            // The status is a plain String, so it has to reach the Arabic table by hand.
+            FlightRow(title: "\(provider.title)", note: LocalizedStringKey(ar(state)), icon: "key") {
                 RowArrow(value: chain.first == provider ? "First" : nil)
             }
         }

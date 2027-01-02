@@ -47,7 +47,10 @@ enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
     /// the app asks it for the list and the owner picks; the rest are fixed.
     var models: [String] {
         switch self {
-        case .kilo: ["nvidia/nemotron-3.5-super-vl:free", "kilo-auto/free"]
+        // Checked against the live gateway on 2 January 2027 with a real token:
+        // Nemotron 3.5 Super answers 503, kilo-auto answers 200 for words but 404
+        // for a picture. Particle reads the screen and calls tools.
+        case .kilo: ["particle-ai/particle-1:free", "kilo-auto/free"]
         // A router over OpenRouter's free models, so the default costs nothing and
         // survives one of them being out. See and taps can pick a named one.
         case .openrouter: ["openrouter/free"]
@@ -59,6 +62,17 @@ enum Provider: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     var defaultModel: String { models.first ?? "" }
+
+    /// Whether a model can be shown a picture of the screen. Only the ones measured
+    /// to refuse them are named here, so a model typed in by hand is still tried and
+    /// a provider that says no moves the call on like any other refusal.
+    func sees(_ model: String) -> Bool {
+        let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch (self, id) {
+        case (.kilo, "kilo-auto/free"): return false
+        default: return true
+        }
+    }
 
     /// Said where he picks a provider, not in a footnote. Free tiers are what
     /// pays for the service, so what he says and what is on screen may be kept.

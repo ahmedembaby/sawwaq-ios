@@ -322,3 +322,9 @@
 "No charge, but slower, and capped per minute and per day. Each step still sends a picture of your screen." = "بدون فلوس، بس أبطأ، ومحدود في الدقيقة واليوم. وكل خطوة بتبعت صورة من شاشتك.";
 "Free, slower" = "مجاني وأبطأ";
 "No free model matches." = "مفيش موديل مجاني مطابق.";
+
+/* Kilo takes a token rather than a key, so its lines say token. */
+"No key needed. Tap to paste a token" = "مش محتاج توكن. دوس عشان تحطه";
+"Token saved" = "التوكن متخزن";
+"Token saved, and it is first" = "التوكن اتخزن، والمزوّد ده بقى الأول";
+"%@ can’t see your screen with this model, so it can’t do the task. Pick another model under Your AI." = "%@ مش شايف شاشتك بالموديل ده، فمش هيقدر يعمل المهمة. اختار موديل تاني من «الموديل بتاعك».";
