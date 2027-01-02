@@ -136,7 +136,7 @@ struct ConnectionPage: View {
                         .confirmationDialog("Remove the pairing and local VPN?", isPresented: $removing, titleVisibility: .visible) {
                             Button("Remove pairing", role: .destructive) { go(.forget) }
                         } message: {
-                            Text("Skydive can’t control this iPhone until you pair again.")
+                            Text("esm3ni can’t control this iPhone until you pair again.")
                         }
                 }
             }

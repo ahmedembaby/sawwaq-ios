@@ -77,7 +77,7 @@ enum ProviderKeys {
     }
 
     static func read(_ provider: Provider) -> String? {
-        guard provider.needsKey else { return nil }
+        // Kilo answers without a token, and answers more with one.
         var q = query(provider)
         q[kSecReturnData as String] = true
         var item: CFTypeRef?
@@ -90,7 +90,6 @@ enum ProviderKeys {
     }
 
     static func write(_ provider: Provider, _ key: String) throws {
-        guard provider.needsKey else { return }
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw ProviderTrouble.emptyKey }
         if let prefix = provider.keyPrefix, !key.hasPrefix(prefix) { throw ProviderTrouble.wrongKey(provider) }

@@ -52,7 +52,7 @@ struct LiveView: View {
         else { return nil }
         return text
     }
-    /// What Skydive said last, while the call is open.
+    /// What esm3ni said last, while the call is open.
     private var said: String? {
         guard live, model.ask == nil, let text = model.lastAnswer, !text.isEmpty else { return nil }
         return text
@@ -410,7 +410,7 @@ struct LiveView: View {
             primary("Open Settings", id: "microphone", perform: AppSettings.open)
         } else {
             HStack(spacing: 10) {
-                primary(interrupted ? "Try again" : model.brain.own ? "Start talking" : "Start Skydive", id: "start", perform: model.start)
+                primary(interrupted ? "Try again" : model.brain.own ? "Start talking" : "Start esm3ni", id: "start", perform: model.start)
                 if !interrupted { SpeakButton() }
             }
         }

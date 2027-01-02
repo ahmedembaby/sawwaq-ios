@@ -45,7 +45,7 @@ struct MindSections: View {
         case .ready where mind.again != nil: return mind.held ? "You can use other apps meanwhile. Don’t restart this iPhone, or it starts over." : "Keep esm3ni open. Don’t restart this iPhone, or it starts over."
         default: break
         }
-        return mind.state == .ready ? "Quick when you name what’s on screen. Slower than Skydive on bigger tasks, with more mistakes." : nil
+        return mind.state == .ready ? "Quick when you name what’s on screen. Slower than esm3ni on bigger tasks, with more mistakes." : nil
     }
     @ViewBuilder private var status: some View {
         switch mind.state {

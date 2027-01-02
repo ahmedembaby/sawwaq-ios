@@ -30,7 +30,7 @@ import AVFAudio
     @Published private(set) var lastAnswer:String?
     /// What the call is doing now, in one word, for the screen he is looking at.
     @Published private(set) var stageWord:String?
-    /// A step Skydive won't take without its owner.
+    /// A step esm3ni won't take without its owner.
     @Published private(set) var ask:OwnerAsk?
     @Published private(set) var activeSeconds=0
     @Published private(set) var events=0
@@ -53,11 +53,11 @@ import AVFAudio
     private var askedAt=0.0, renewedAt=0.0
     /// Since when this call has been up. Never, while it is dialled again.
     private var lineUp=0.0
-    /// When esm3ni itself was last open. Skydive hears nothing new then.
+    /// When esm3ni itself was last open. esm3ni hears nothing new then.
     private var inFront=0.0
     private var stuck=false
     private let microphone=MicRoute()
-    /// The app Skydive opened last, while it is still the one in front.
+    /// The app esm3ni opened last, while it is still the one in front.
     private var lastApp:String?
     /// The process in front before the owner came here.
     private var outside:Int32=0
@@ -148,7 +148,7 @@ import AVFAudio
         finish(phase == .live ? .session("Your iPhone locked, so the call ended. Start again when you’re ready."):nil,code:"locked")
     }
 
-    // MARK: Answering Skydive
+    // MARK: Answering esm3ni
     func allow(_ yes:Bool){
         guard let ask else {return}
         choose(ask.id,yes)
@@ -169,7 +169,7 @@ import AVFAudio
         goBack()
         return true
     }
-    /// Back to where Skydive was working, once the owner has answered here.
+    /// Back to where esm3ni was working, once the owner has answered here.
     private func goBack(){
         guard phase == .live,app.applicationState == .active,let driver else {return}
         let app=lastApp,pid=outside
@@ -589,10 +589,10 @@ import AVFAudio
     private func readable(_ e:Error)->FlightFault {
         if let fault=e as? FlightFault {return fault}
         if let problem=e as? FlightAssets.Problem {return problem.fault.traced("\(problem) · \(FlightAssets.source)")}
-        if let glide=e as? GlideError {return glide.account ? .account(glide.message,at:brain.account) : .service(glide.message,by:brain.routed ? "OpenRouter" : "Skydive")}
+        if let glide=e as? GlideError {return glide.account ? .account(glide.message,at:brain.account) : .service(glide.message,by:brain.routed ? "OpenRouter" : "esm3ni")}
         let code=e as NSError
         if brain == .phone {return .session("The AI on this iPhone stopped.").traced("\(code.domain) \(code.code) \(code.localizedDescription.prefix(160))")}
-        return .service("Couldn’t reach \(brain.routed ? "OpenRouter" : "OpenAI").",by:brain.routed ? "OpenRouter" : "Skydive").traced("\(code.domain) \(code.code)")
+        return .service("Couldn’t reach \(brain.routed ? "OpenRouter" : "OpenAI").",by:brain.routed ? "OpenRouter" : "esm3ni").traced("\(code.domain) \(code.code)")
     }
     private func check(_ id:UUID)throws {
         try Task.checkCancellation()
@@ -715,7 +715,7 @@ import AVFAudio
             switch event {
             case .failed:break
             case .success:self.notices.recovered()
-            case .review:self.notices.issue("Skydive skipped a step it isn’t allowed to take. Tell it what to do instead.")
+            case .review:self.notices.issue("esm3ni skipped a step it isn’t allowed to take. Tell it what to do instead.")
             }
         }
         service.onFrame={ [weak self] in if self?.ticket==id {self?.frames+=1} }
@@ -741,7 +741,7 @@ import AVFAudio
             self.desk.withdraw()
         }
         service.onTrouble={ [weak self] note in
-            if self?.ticket==id {self?.link?.mark("skydive-said",note:note)}
+            if self?.ticket==id {self?.link?.mark("step-said",note:note)}
         }
         service.perform={ [weak self] action in
             guard let self else {throw CancellationError()}

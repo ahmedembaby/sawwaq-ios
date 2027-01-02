@@ -120,8 +120,8 @@ extension SessionNotices {
     }
 }
 
-/// Lets the owner answer Skydive from any app. Only a tap on one of these
-/// buttons counts, and only for the question that is open now. Skydive can't
+/// Lets the owner answer esm3ni from any app. Only a tap on one of these
+/// buttons counts, and only for the question that is open now. esm3ni can't
 /// act on the phone while its question waits, so it can't press them itself.
 @MainActor final class NoticeDesk: NSObject, UNUserNotificationCenterDelegate {
     static let reply = "mobile-dive-reply"

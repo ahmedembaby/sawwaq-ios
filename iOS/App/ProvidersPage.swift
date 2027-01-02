@@ -32,14 +32,29 @@ struct ProvidersPage: View {
     }
 
     private func standing(_ provider: Provider) -> String {
-        if !provider.needsKey { return "No key needed at all" }
+        if !provider.needsKey {
+            return ProviderKeys.read(provider) == nil ? "No key needed. Tap to paste a token" : "Token saved"
+        }
         return ProviderKeys.saved(provider) ? "Key saved" : "Tap to paste the key from your clipboard"
     }
 
     private func pick(_ provider: Provider) {
-        guard provider.needsKey else {
-            chain.prefer(provider)
-            said[provider.rawValue] = "It is first now, and needs no key"
+        if !provider.needsKey {
+            // A token is optional here: pasted, it is used; left alone, the keyless
+            // free models still answer.
+            let pasted = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if pasted.count >= 20, pasted.count < 400, !pasted.contains(where: \.isWhitespace) {
+                do {
+                    try ProviderKeys.write(provider, pasted)
+                    chain.prefer(provider)
+                    said[provider.rawValue] = "Token saved, and it is first"
+                } catch {
+                    said[provider.rawValue] = error.localizedDescription
+                }
+            } else {
+                chain.prefer(provider)
+                said[provider.rawValue] = ProviderKeys.read(provider) == nil ? "It is first now, and needs no key" : "It is first now"
+            }
             return
         }
         if let saved = ProviderKeys.read(provider), ProviderKeys.saved(provider), said[provider.rawValue] == nil {

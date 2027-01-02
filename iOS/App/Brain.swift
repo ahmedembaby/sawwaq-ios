@@ -2,7 +2,7 @@ import Foundation
 
 /// Who runs the phone.
 enum Brain: String, CaseIterable, Sendable {
-    /// Skydive is one OpenAI model that listens, watches and acts. `mix` is a
+    /// esm3ni is one OpenAI model that listens, watches and acts. `mix` is a
     /// speech service and a vision model of the owner's choice, both paid from
     /// their OpenRouter account. `phone` is a small model on this iPhone with
     /// Apple's own speech recognition. Nothing leaves the phone.
@@ -13,12 +13,12 @@ enum Brain: String, CaseIterable, Sendable {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: slot) }
     }
     var routed: Bool { self == .mix }
-    /// esm3ni takes the steps itself, instead of Skydive.
+    /// esm3ni takes the steps itself, instead of esm3ni.
     var own: Bool { self != .skydive }
     /// What this app is called on this phone, in this language.
     static var app: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "esm3ni" }
     /// What the app calls it in a sentence or on a button.
-    var name: String { own ? Self.app : "Skydive" }
+    var name: String { own ? Self.app : "esm3ni" }
     /// What a call needs first: an account, or the model made ready.
     var account: String {
         switch self {
@@ -30,7 +30,7 @@ enum Brain: String, CaseIterable, Sendable {
     var missing: String { self == .phone ? "Get the AI ready" : "Connect \(account)" }
     var title: String {
         switch self {
-        case .skydive: "Skydive"
+        case .skydive: "esm3ni"
         case .mix: "Your provider"
         case .phone: "Local"
         }

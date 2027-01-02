@@ -1,10 +1,10 @@
 import Foundation
 
-/// A step Skydive won't take without its owner's yes. Only a person answers.
+/// A step esm3ni won't take without its owner's yes. Only a person answers.
 /// Nothing here, on a timer or in a default ever answers yes for them.
 struct OwnerAsk: Equatable, Identifiable, Sendable {
     let id: UUID
-    /// Skydive's own words, on one line and shortened. Shown, never stored.
+    /// esm3ni's own words, on one line and shortened. Shown, never stored.
     let text: String
 
     init(_ command: [String: Any], id: UUID = UUID()) {
@@ -28,7 +28,7 @@ struct OwnerAsk: Equatable, Identifiable, Sendable {
 
 /// Whether a call may end without its owner asking for it.
 struct CallLine {
-    /// Skydive's last words were a question, and nothing has followed yet.
+    /// esm3ni's last words were a question, and nothing has followed yet.
     private(set) var waiting = false
     /// A message that withdraws an open question: a cancel, or the end.
     static func takesBack(_ message: Data) -> Bool {
@@ -42,7 +42,7 @@ struct CallLine {
     private var refused = 0
 
     mutating func said(_ text: String, question: Bool) { waiting = question }
-    /// An answer, or Skydive working again.
+    /// An answer, or esm3ni working again.
     mutating func moved() { waiting = false; refused = 0 }
     /// Hanging up right after a question would cut its owner off.
     mutating func mayHangUp() -> Bool {

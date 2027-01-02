@@ -690,7 +690,9 @@ import Foundation
                 let hopeless = here == nil && (refusal.map { [400, 401, 402, 403, 404, 429].contains($0.status) || ($0.status >= 500 && strikes >= 2) } ?? (drops >= 3))
                 // A provider that says "wait" is left alone for a while, so the next
                 // request starts with something that is not at its limit.
-                if let refusal, refusal.status == 429 { chain.cool(provider, for: 60); ProviderChain.stored = chain }
+                // The provider's own hint decides the wait: a day's allowance is not
+                // a minute's, and guessing would spend the next call on the same wall.
+                if let refusal, refusal.status == 429 { chain.cool(provider, for: refusal.wait ?? (refusal.daily ? 3600 : 60)); ProviderChain.stored = chain }
                 if let refusal, refusal.status >= 500 { chain.cool(provider, for: 30); ProviderChain.stored = chain }
                 if hopeless || (here == nil && strikes > 8) {
                     // The next provider he has not tried yet gets the same request.
@@ -1129,17 +1131,24 @@ import Foundation
                     guard let (bytes, response) = try await self?.first(sent) else { feed.finish(); return }
                     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     guard status == 200 else {
-                        #if DEBUG
+                        // The provider's own words say whether this is a minute or a day,
+                        // and how long it wants to be left alone.
                         var reply = Data()
-                        for try await byte in bytes { reply.append(byte); if reply.count > 600 { break } }
-                        self?.note("HTTP \(status) " + String(decoding: reply, as: UTF8.self))
+                        for try await byte in bytes { reply.append(byte); if reply.count > 4096 { break } }
+                        let detail = Refusal.detail(reply, response)
+                        #if DEBUG
+                        self?.note("HTTP \(status) " + detail.note)
                         #endif
-                        throw Refusal(status: status, provider: self?.provider ?? .openrouter, model: self?.hands.id ?? "")
+                        throw Refusal(status: status, provider: self?.provider ?? .openrouter, model: self?.hands.id ?? "",
+                                      note: detail.note, wait: detail.wait, daily: detail.daily)
                     }
                     for try await line in bytes.lines {
                         guard line.hasPrefix("data: "), line != "data: [DONE]",
                               let event = (try? JSONSerialization.jsonObject(with: Data(line.dropFirst(6).utf8))) as? [String: Any] else { continue }
-                        if let error = event["error"] as? [String: Any] { throw Refusal(status: error["code"] as? Int ?? 500) }
+                        if let error = event["error"] as? [String: Any] {
+                            throw Refusal(status: error["code"] as? Int ?? 500, provider: self?.provider ?? .openrouter,
+                                          model: self?.hands.id ?? "", note: error["message"] as? String ?? "")
+                        }
                         if let cost = (event["usage"] as? [String: Any])?["cost"] as? Double { self?.spent += cost }
                         let delta = ((event["choices"] as? [[String: Any]])?.first?["delta"]) as? [String: Any]
                         var piece = Piece(text: delta?["content"] as? String)
@@ -1319,16 +1328,70 @@ import Foundation
         let status: Int
         var provider: Provider = .openrouter
         var model = ""
+        /// The provider's own words about why, kept for the report.
+        var note = ""
+        /// How long it asked to be left alone, when it said.
+        var wait: Double?
+        /// A day's allowance, not a minute's. Waiting a minute would not help.
+        var daily = false
         var fault: FlightFault {
             switch status {
-            case 400: .service("The model turned down its settings. Look under Your AI, Advanced.", by: provider.title).traced("HTTP 400 \(model)")
-            case 401: .account("\(provider.title) didn’t accept the saved key. Add it again in Settings, Your AI.", at: provider.title)
-            case 404: .service("\(provider.title) has no model called \(model.isEmpty ? "that one" : model). Pick another under Your AI.", by: provider.title)
-            case 402: .service("Your \(provider.title) credit has run out.", by: provider.title)
-            case 403: .service("This \(provider.title) key isn’t allowed to use the model.", by: provider.title)
-            case 429: .service("\(provider.title) is getting too many requests right now. Try again in a minute.", by: provider.title)
-            default: FlightFault.service("\(provider.title) couldn’t do that step.", by: provider.title).traced("HTTP \(status)")
+            case 400: return .service("The model turned down its settings. Look under Your AI, Advanced.", by: provider.title).traced("HTTP 400 \(model)")
+            case 401: return .account("\(provider.title) didn’t accept the saved key. Add it again in Settings, Your AI.", at: provider.title)
+            case 404: return .service("\(provider.title) has no model called \(model.isEmpty ? "that one" : model). Pick another under Your AI.", by: provider.title)
+            case 402: return .service("Your \(provider.title) credit has run out.", by: provider.title)
+            case 403: return .service("This \(provider.title) key isn’t allowed to use the model.", by: provider.title)
+            case 429:
+                let kind = daily ? "daily allowance" : "limit for now"
+                let when = wait.map { " It comes back in \(Self.waited($0))." } ?? ""
+                return .service("\(provider.title) has used up its \(kind).\(when)", by: provider.title).traced(note.isEmpty ? "HTTP 429" : note)
+            default: return FlightFault.service("\(provider.title) couldn’t do that step.", by: provider.title).traced("HTTP \(status)")
             }
+        }
+        /// Seconds as a person would say them.
+        static func waited(_ seconds: Double) -> String {
+            if seconds >= 5400 { return "about \(Int((seconds / 3600).rounded())) hours" }
+            if seconds >= 90 { return "about \(Int((seconds / 60).rounded())) minutes" }
+            return "\(max(1, Int(seconds.rounded()))) seconds"
+        }
+        /// What the body and headers say: the reason, whether it is a day's
+        /// allowance, and how long the provider asked for.
+        static func detail(_ reply: Data, _ response: URLResponse?) -> (note: String, wait: Double?, daily: Bool) {
+            let text = String(decoding: reply.prefix(4096), as: UTF8.self)
+            var note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            var wait: Double?
+            if let http = response as? HTTPURLResponse, let header = http.value(forHTTPHeaderField: "Retry-After"),
+               let seconds = Double(header.trimmingCharacters(in: .whitespaces)) { wait = seconds }
+            // Gemini answers with a list, the others with one object.
+            if let data = text.data(using: .utf8), let parsed = try? JSONSerialization.jsonObject(with: data) {
+                let object = (parsed as? [[String: Any]])?.first ?? (parsed as? [String: Any])
+                if let error = object?["error"] as? [String: Any] {
+                    if let message = error["message"] as? String, !message.isEmpty { note = message }
+                    if wait == nil, let details = error["details"] as? [[String: Any]] {
+                        for entry in details where entry["@type"] as? String == "type.googleapis.com/google.rpc.RetryInfo" {
+                            if let delay = entry["retryDelay"] as? String, let seconds = Double(delay.dropLast()) { wait = seconds }
+                        }
+                    }
+                }
+            }
+            if wait == nil { wait = asked(text) }
+            let daily = text.range(of: "per day|per-day|daily|RPD", options: [.regularExpression, .caseInsensitive]) != nil
+            note = note.split(whereSeparator: \.isNewline).joined(separator: " ")
+            return (String(note.prefix(240)), wait, daily)
+        }
+        /// "Please retry in 55m23s" and "try again in 6m26.4s" both live in the message.
+        private static func asked(_ text: String) -> Double? {
+            func number(_ pattern: String) -> Double? {
+                guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+                      let found = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                      let whole = Range(found.range(at: 0), in: text) else { return nil }
+                let said = String(text[whole])
+                let minutes = (try? NSRegularExpression(pattern: "(\\d+)\\s*m", options: [.caseInsensitive]))?.firstMatch(in: said, range: NSRange(said.startIndex..., in: said)).flatMap { Range($0.range(at: 1), in: said).flatMap { Double(said[$0]) } } ?? 0
+                let seconds = (try? NSRegularExpression(pattern: "([\\d.]+)\\s*s", options: [.caseInsensitive]))?.firstMatch(in: said, range: NSRange(said.startIndex..., in: said)).flatMap { Range($0.range(at: 1), in: said).flatMap { Double(said[$0]) } } ?? 0
+                return minutes * 60 + seconds
+            }
+            return number(#"(?:retry in|try again in|resets? in)\s*(?:\d+\s*m)?\s*[\d.]+\s*s"#)
+                ?? number(#"retryDelay"?\s*:\s*"(\d+)s""#)
         }
     }
     /// Each provider names its models its own way. The saved one is OpenRouter's,

@@ -13,7 +13,7 @@ struct PreparedScreen: @unchecked Sendable {
     var moving = false
 }
 
-actor SkydiveRenderer {
+actor esm3niRenderer {
     private var pool: CVPixelBufferPool?
     private var previous: CVPixelBuffer?
     private var previousTime = Date.distantPast

@@ -46,7 +46,7 @@ struct MicWatch {
     }
 }
 
-/// Skydive hangs up about a minute after the last picture. None are sent while
+/// esm3ni hangs up about a minute after the last picture. None are sent while
 /// esm3ni is open or the screen is black, so it gets the last one again.
 /// That one never counts as the current screen: no step may follow from it.
 enum HeldPicture {

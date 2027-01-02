@@ -13,7 +13,7 @@ struct FlightFault: Error, Equatable, Sendable {
     var fix: Fix = .retry
     /// Fixed words and numbers for the report. Never device or account text.
     var trace: String? = nil
-    /// What Skydive answered, if it was Skydive that refused.
+    /// What esm3ni answered, if it was esm3ni that refused.
     var trouble: ServiceTrouble? = nil
 
     var label: String { "MD-\(code)" }
@@ -245,13 +245,13 @@ extension FlightFault {
         Self(code: 70, title: "Session ended", message: message)
     }
     static let microphone = Self(code: 71, title: "Microphone is off",
-        message: "Skydive can’t hear you without it.",
+        message: "esm3ni can’t hear you without it.",
         steps: ["Tap **Open Settings** and turn on **Microphone**."], fix: .appSettings)
-    static let noMedia = Self(code: 72, title: "Skydive isn’t getting your screen",
+    static let noMedia = Self(code: 72, title: "esm3ni isn’t getting your screen",
         message: "Your screen or microphone stopped reaching OpenAI.",
         steps: ["Start again, turn on **Microphone** and choose **Share Entire Screen**.",
                 "Check your internet connection. Need your VPN? Open the guide under **Details**."])
-    static func service(_ message: String, by name: String = "Skydive") -> Self {
+    static func service(_ message: String, by name: String = "esm3ni") -> Self {
         Self(code: 73, title: "Couldn’t reach \(name)", message: message,
              steps: ["Check your internet connection and try again.",
                      "Need your VPN? A call replaces it. The guide under **Details** shows how to share one."])
@@ -263,33 +263,33 @@ extension FlightFault {
         let message: String, steps: [String]
         switch trouble.kind {
         case .usage:
-            message = "You’ve reached your Skydive limit."
+            message = "You’ve reached your esm3ni limit."
             steps = ["See when it resets in **ChatGPT**.", "Start again after that."]
         case .access:
-            return Self(code: 76, title: "This account can’t use Skydive",
+            return Self(code: 76, title: "This account can’t use esm3ni",
                 message: "OpenAI turned it down. esm3ni is free and has no plan of its own.",
-                steps: ["Check your ChatGPT plan. **Pro** and **Business Premium** include Skydive. Plus has a limited trial.",
+                steps: ["Check your ChatGPT plan. **Pro** and **Business Premium** include esm3ni. Plus has a limited trial.",
                         "In the EEA, the UK and Switzerland, only **Business Premium** does.",
                         "Other account? Sign out in esm3ni’s settings and connect again."], trace: trouble.note, trouble: trouble)
         case .setup:
-            message = "Skydive didn’t accept how esm3ni started the call."
+            message = "esm3ni didn’t accept how esm3ni started the call."
             steps = ["Update esm3ni in **TestFlight**, then try again.",
                      "Up to date already? Tap **Details** and send the report."]
         case .expired:
-            message = "The call reached the longest time Skydive allows."
+            message = "The call reached the longest time esm3ni allows."
             steps = ["Tap **Try again** to start a new one."]
         case .backlog, .unacknowledged, .rejected, .other:
-            message = "Skydive had a problem and couldn’t go on. Your setup is fine."
+            message = "esm3ni had a problem and couldn’t go on. Your setup is fine."
             steps = ["Tap **Try again**.", "If it keeps happening, tap **Details** and send the report."]
         }
-        return Self(code: 75, title: "Skydive stopped the call", message: message, steps: steps, trace: trouble.note, trouble: trouble)
+        return Self(code: 75, title: "esm3ni stopped the call", message: message, steps: steps, trace: trouble.note, trouble: trouble)
     }
 
     /// OpenAI answered the request to start a call with something else.
     static func declined(_ status: Int, _ reply: Data) -> Self {
         let event = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any] ?? [:]
         guard !(500...599).contains(status) else {
-            return Self.service("Skydive isn’t available right now. OpenAI had a problem starting the call.").traced("HTTP \(status)")
+            return Self.service("esm3ni isn’t available right now. OpenAI had a problem starting the call.").traced("HTTP \(status)")
         }
         let trouble = ServiceTrouble(event, status: status)
         return Self.refused(trouble).traced("HTTP \(status) \(trouble.note)")
@@ -308,14 +308,14 @@ extension FlightFault {
         .refused(ServiceTrouble([:])), .refused(ServiceTrouble([:], status: 403))]
 }
 
-/// An error from Skydive, reduced to fixed words. Its own text can quote what
+/// An error from esm3ni, reduced to fixed words. Its own text can quote what
 /// was typed or shown, so that text is never kept, displayed or reported.
 struct ServiceTrouble: Equatable, Sendable {
     enum Kind: String, Sendable {
         case backlog, unacknowledged, rejected, usage, access, expired, setup, other
     }
     let kind: Kind
-    /// Skydive's short name for the error, only if it looks like a name.
+    /// esm3ni's short name for the error, only if it looks like a name.
     let code: String
 
     /// `status` is the answer to starting a call. It says more than the text.
@@ -347,7 +347,7 @@ struct ServiceTrouble: Equatable, Sendable {
     }
     var note: String { "\(code) \(kind.rawValue)" }
     /// During a call an error turns down one message or drops what was planned,
-    /// and Skydive looks again. It closes the call itself when it is over.
+    /// and esm3ni looks again. It closes the call itself when it is over.
     /// Only these can't get better by carrying on.
     var ends: Bool { kind == .usage || kind == .expired }
 }

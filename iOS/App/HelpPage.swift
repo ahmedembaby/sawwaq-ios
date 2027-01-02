@@ -18,8 +18,8 @@ struct Topic: Identifiable {
     var note = ""
 
     static let talk = [
-        Topic(question: "How do I answer a question?", title: "Answering Skydive", id: "answer", words: "Any of these works, from any app:",
-            ways: [("mic", "Say it", "Skydive is still listening."), ("bell", "Tap its notification", "Reply or allow a step right there."),
+        Topic(question: "How do I answer a question?", title: "Answering esm3ni", id: "answer", words: "Any of these works, from any app:",
+            ways: [("mic", "Say it", "esm3ni is still listening."), ("bell", "Tap its notification", "Reply or allow a step right there."),
                    ("keyboard", "Type in esm3ni", "The call goes on while you’re here.")]),
         Topic(question: "What does OpenAI see?", title: "What OpenAI gets", id: "privacy",
             words: "Your whole screen and your voice, only during a call. That includes notifications and every app you open.",
@@ -34,7 +34,7 @@ struct Topic: Identifiable {
             words: "Yes, once a call has started. iOS only opens its controls on Wi-Fi or offline, so when esm3ni asks:",
             steps: ["Turn on **Airplane Mode**.", "Wait for esm3ni to connect.", "Turn it **off** again."]),
         Topic(question: "Which ChatGPT plan do I need?", title: "Plans", id: "plan",
-            words: "Pro and Business Premium include Skydive. Plus has a limited trial. In the EEA, the UK and Switzerland, only Business Premium does.",
+            words: "Pro and Business Premium include esm3ni. Plus has a limited trial. In the EEA, the UK and Switzerland, only Business Premium does.",
             note: "No plan? Under More options are a free AI that runs on your iPhone, and OpenRouter."),
         Topic(question: "What gets downloaded?", title: "Downloads", id: "download",
             words: "Up to two things, once each: Apple’s control files (20.5 MB) if your iPhone needs them, and the voice for spoken replies (28 MB) if you turn that on."),
@@ -115,8 +115,8 @@ struct HelpPage: View {
     var body: some View {
         FlightPage(title: "How it works", large: true, close: close) {
             FlightSteps(steps: [
-                "**Start.** Tap Start Skydive, turn on Microphone and choose Share Entire Screen.",
-                "**Talk.** Say what you need. Skydive taps and types while you watch.",
+                "**Start.** Tap Start esm3ni, turn on Microphone and choose Share Entire Screen.",
+                "**Talk.** Say what you need. esm3ni taps and types while you watch.",
                 "**Stop.** Tap the sharing indicator at the top of the screen, or come back here.",
             ])
             FlightSection(title: "Try saying", inset: 18) {

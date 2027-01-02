@@ -51,7 +51,7 @@ struct DiveControlIntent: AppIntent {
 // This control starts the shared microphone and spoken replies together.
 extension DiveControlIntent: AudioRecordingIntent, AudioPlaybackIntent, LiveActivityIntent {}
 
-/// With Skydive, only the connection and the time. An AI that esm3ni runs
+/// With esm3ni, only the connection and the time. An AI that esm3ni runs
 /// itself also shows its steps. A locked iPhone shows none of their words.
 struct DiveCallAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {

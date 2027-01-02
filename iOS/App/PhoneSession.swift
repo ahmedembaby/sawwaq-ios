@@ -38,13 +38,13 @@ private struct Incoming: Sendable {
 private final class LiveEvents: NSObject, RTCDataChannelDelegate {
     let stream: AsyncStream<Incoming>
     private let sink: AsyncStream<Incoming>.Continuation
-    /// What Skydive wants kept. It waits for the reply before it goes on, so
+    /// What esm3ni wants kept. It waits for the reply before it goes on, so
     /// this never queues behind a step that is still running.
     let notes: AsyncStream<Data>
     private let noted: AsyncStream<Data>.Continuation
     private let lock = NSLock()
     private var ended = false
-    /// Skydive took back its question or closed the call. The reader is busy
+    /// esm3ni took back its question or closed the call. The reader is busy
     /// waiting for the owner then, so look at messages as they arrive.
     var withdrawn: Bool { lock.withLock { ended } }
     func asking() { lock.withLock { ended = false } }
@@ -71,7 +71,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
             for await _ in opening.stream { break }
         }
         try Task.checkCancellation()
-        guard channel.readyState == .open else {throw GlideError("Skydive couldn’t connect. Check your connection and try again.")}
+        guard channel.readyState == .open else {throw GlideError("esm3ni couldn’t connect. Check your connection and try again.")}
     }
 
     func dataChannel(_ channel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
@@ -109,7 +109,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
     // Fixed keys only. No remote command strings, contents, IDs or coordinates.
     private(set) var counters=[String:Int]()
     private var checking=false
-    /// Skydive opened the session. Later errors no longer mean it was refused.
+    /// esm3ni opened the session. Later errors no longer mean it was refused.
     private var accepted=false
     /// Errors since the last action that worked.
     private var strikes=0
@@ -147,7 +147,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
     /// Recent frames the model has: when each was captured and sent.
     private var sent=[(captured:Double,at:Double)]()
     private var switchedAt=0.0
-    /// The last picture Skydive got, and when. See HeldPicture.
+    /// The last picture esm3ni got, and when. See HeldPicture.
     private var held:RTCCVPixelBuffer?
     private var pushedAt=0.0
     /// Taps chosen before the page moved no longer fit it.
@@ -155,7 +155,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
     private var now:Double {LinkBox.clock}
     var onConnected:(() async throws -> Void)?
     var onError:((FlightFault?)->Void)?
-    /// Skydive ended the call and its owner wasn't being asked anything.
+    /// esm3ni ended the call and its owner wasn't being asked anything.
     var onHangup:(()->Void)?
     /// Shows the question. False when there is no way to show it.
     var onAsk:((OwnerAsk) async->Bool)?
@@ -225,7 +225,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
         dc.channelId = 0
         dc.isOrdered = true
         guard let data = pc.dataChannel(forLabel: "", configuration: dc)
-        else { throw GlideError("Unable to create the Skydive command channel.") }
+        else { throw GlideError("Unable to create the esm3ni command channel.") }
         let listener = LiveEvents()
         events = listener
         channel = data
@@ -348,7 +348,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
         params.encodings.first?.maxBitrateBps=8_000_000
         local.screen.sender.parameters=params
         _=pc.setBweMinBitrateBps(300_000,currentBitrateBps:3_000_000,maxBitrateBps:10_000_000)
-        let renderer=SkydiveRenderer(width:w,height:h)
+        let renderer=esm3niRenderer(width:w,height:h)
         origin=now
         pushedAt=now
         active=true
@@ -418,7 +418,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
             guard active else {return}
             try await handle(item)
         }
-        if active {throw parting() ?? FlightFault.service("Skydive disconnected. Start a new session.")}
+        if active {throw parting() ?? FlightFault.service("esm3ni disconnected. Start a new session.")}
     }
 
     private func push(_ picture:RTCCVPixelBuffer,at time:Double,to local:Offer) {
@@ -454,7 +454,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
         input.enabled=true
     }
 
-    /// Something its owner wrote. Skydive reads it like speech.
+    /// Something its owner wrote. esm3ni reads it like speech.
     func say(_ text:String)->Bool {
         let words=text.trimmingCharacters(in:.whitespacesAndNewlines)
         guard active,!words.isEmpty,words.utf8.count<=4000,channel?.readyState == .open,
@@ -489,7 +489,7 @@ private final class LiveEvents: NSObject, RTCDataChannelDelegate {
         return .refused(trouble.what)
     }
 
-    /// Skydive stops planning while too many of its commands have no result, so
+    /// esm3ni stops planning while too many of its commands have no result, so
     /// a long run reports as it goes. It also turns down a message with 46
     /// results, and messages that follow each other too closely.
     private func post(more:Bool=false) throws {

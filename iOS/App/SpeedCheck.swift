@@ -249,7 +249,7 @@ struct SpeedCheckView: UIViewControllerRepresentable {
         var convert = [Double](), contrast = [Double](), prepare = [Double]()
         let context = CIContext(options: [.useSoftwareRenderer: true, .cacheIntermediates: false])
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        let renderer = SkydiveRenderer(width: width, height: height)
+        let renderer = esm3niRenderer(width: width, height: height)
         for _ in 0..<12 {
             var t = now
             let source = CIImage(cvPixelBuffer: screen)
