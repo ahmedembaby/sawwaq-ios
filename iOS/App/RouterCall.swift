@@ -694,6 +694,10 @@ import Foundation
                 // a minute's, and guessing would spend the next call on the same wall.
                 if let refusal, refusal.status == 429 { chain.cool(provider, for: refusal.wait ?? (refusal.daily ? 3600 : 60)); ProviderChain.stored = chain }
                 if let refusal, refusal.status >= 500 { chain.cool(provider, for: 30); ProviderChain.stored = chain }
+                // One that never answered at all rests a minute: a dropped connection
+                // clears as fast as it appeared, but three tries at a provider that
+                // cannot be reached is the dearest way to learn nothing.
+                if refusal == nil, drops >= 3 { chain.cool(provider, for: 60); ProviderChain.stored = chain }
                 if hopeless || (here == nil && strikes > 8) {
                     // The next provider he has not tried yet gets the same request.
                     if let next = untried(askedProviders) {
